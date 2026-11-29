@@ -6,8 +6,8 @@ min_views: 50000
 meta_page_id: '1094407060431618'
 meta_business_id: '450083674862372'
 publish_state: PUBLISHED
-publish_facebook: false
-publish_instagram: false
+publish_facebook: true
+publish_instagram: true
 publish_youtube: false
 publish_tiktok: false
 tiktok_profile_2: https://www.tiktok.com/@miremedionatural10
