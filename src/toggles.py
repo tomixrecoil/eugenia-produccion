@@ -25,7 +25,7 @@ KEY = "marketing-reels/state/toggles.json"
 # fb / ig / yt (02/11/2026): en qué plataformas publica el nicho. Antes vivían en
 # niches/*.yaml (publish_*), escondidos, y el Worker no los miraba: publicaba siempre en
 # FB e IG. Ahora el Worker (publicarDeStock) y la subida a YouTube los leen de acá.
-CLAVES = ("produccion", "encolado", "fb", "ig", "yt")
+CLAVES = ("produccion", "encolado", "fb", "ig", "yt", "ig_prueba")
 
 
 def leer() -> dict:

@@ -37,7 +37,49 @@ def ganadores(nicho: str) -> str:
         return ""
 
 
+def mas_compartidos(nicho: str, metricas: dict | None = None, n: int = 5) -> str:
+    """(30/11) Los reels propios del nicho con más envíos cada 1.000 personas alcanzadas en los
+    últimos 30 días, medidos por el Worker (stock/metricas_ig.json). '' si no hay datos.
+    Ver analisis/METRICAS_REELS.md."""
+    import re
+    import time
+    from datetime import datetime
+    if metricas is None:
+        import r2io
+        if not r2io.en_nube():
+            return ""
+        metricas = r2io.get_json("stock/metricas_ig.json") or {}
+    desde = time.time() - 30 * 86400
+    filas = []
+    for r in ((metricas or {}).get("reels") or {}).values():
+        try:
+            pub = datetime.fromisoformat(str(r.get("pub", "")).replace("Z", "+00:00")).timestamp()
+        except ValueError:
+            continue
+        alcance = r.get("reach") or 0
+        if r.get("nicho") != nicho or r.get("borrado") or pub < desde or alcance < 300 or not r.get("gancho"):
+            continue
+        filas.append((1000 * (r.get("shares") or 0) / alcance, 1000 * (r.get("saved") or 0) / alcance, r))
+    filas.sort(key=lambda x: (x[0], x[1]), reverse=True)
+    lineas = []
+    for env, gua, r in filas[:n]:
+        seg = (r.get("ig_reels_avg_watch_time") or 0) / 1000
+        gancho = re.sub(r"\s+", " ", re.sub(r"(\d+,){3},", "", r["gancho"])).strip()
+        lineas.append(f'- "{gancho}" -> {env:.1f} envíos y {gua:.1f} guardados cada 1.000 '
+                      f"personas, {seg:.0f} s vistos en promedio")
+    if not lineas:
+        return ""
+    return ("\n\nTUS REELS QUE MÁS SE COMPARTIERON (últimos 30 días, medidos en Instagram): que la gente "
+            "lo mande por privado es lo que más empuja a Instagram a mostrarlo a quien no sigue la "
+            "cuenta. Fijate qué tienen en común estos arranques (tema, primera frase, promesa) y usalo; "
+            "no copies las frases.\n" + "\n".join(lineas))
+
+
 def como_sistema(nicho: str) -> str | None:
     """La referencia lista para ir como system_instruction, o None si no hay."""
     txt = ganadores(nicho)
+    try:
+        txt = (txt + mas_compartidos(nicho)).strip()
+    except Exception:  # noqa: BLE001 — las métricas nunca pueden frenar la producción
+        pass
     return (_ENCABEZADO + txt) if txt else None
