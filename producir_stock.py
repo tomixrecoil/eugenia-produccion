@@ -322,6 +322,8 @@ def elegir_fuentes(nicho: str, cuantos: int, clase: str = "ASMR") -> list[Path]:
 # alternando perfiles, y no hay segunda versión muteada/repetida del mismo video.
 VARIAR_CREADORES = ("terrarios", "herbologia")
 MAX_POR_CREADOR = 1
+# Nichos que usan primero los videos HABLADOS (TRADUCIR) y después los mudos (01/12/2026).
+HABLADOS_PRIMERO = ("bonsai",)
 
 
 def creador_de(ficha_txt: str) -> str:
@@ -1195,9 +1197,12 @@ def _producir(nicho: str, cuantos: int = 3, clase: str = "AUTO") -> tuple[list, 
     # por Gemini con la fórmula ganadora. Solo si no quedan mudos se completa con
     # hablados (doblaje).
     if clase == "AUTO":
-        fuentes = [(p, "ASMR") for p in elegir_fuentes(nicho, cuantos, clase="ASMR")]
+        # (01/12, Tomix) En bonsái al revés: los hablados traducidos son los que venden
+        # (analisis/VENTAS_BONSAI_ORGANICO.md). Primero TRADUCIR, después ASMR.
+        primera, segunda = ("TRADUCIR", "ASMR") if nicho in HABLADOS_PRIMERO else ("ASMR", "TRADUCIR")
+        fuentes = [(p, primera) for p in elegir_fuentes(nicho, cuantos, clase=primera)]
         if len(fuentes) < cuantos:
-            fuentes += [(p, "TRADUCIR") for p in elegir_fuentes(nicho, cuantos - len(fuentes), clase="TRADUCIR")]
+            fuentes += [(p, segunda) for p in elegir_fuentes(nicho, cuantos - len(fuentes), clase=segunda)]
         for modo in (() if nicho in VARIAR_CREADORES else ("MUTEADO", "REPETIR")):
             if len(fuentes) < cuantos:
                 ya = {f for f, _ in fuentes}      # el mismo archivo no sale dos veces por tanda
