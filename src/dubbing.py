@@ -157,6 +157,9 @@ def spanish_script(mode: str, source_text: str, duration_secs: float,
         task = config.prompt_de_nicho(nicho, "voz_traducir.txt", _VOZ_TRADUCIR)
     else:
         task = config.prompt_de_nicho(nicho, "voz_describe.txt", _VOZ_DESCRIBE)
+        # 02/12 (Tomix: "solamente para los Reels mudos"): la fórmula de los que vendieron
+        # (prompts/<nicho>_mudos_ganadores.txt) va SOLO acá; los hablados no cambian.
+        task += "\n\n" + config.prompt_de_nicho(nicho, "mudos_ganadores.txt", "")
 
     comun = config.prompt_de_nicho(nicho, "voz_comun.txt", "")
     # Fórmula ganadora (19/10/2026, ver analisis/GANADORES_IG_2026-10.md): formatos que
