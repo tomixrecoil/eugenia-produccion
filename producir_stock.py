@@ -769,6 +769,10 @@ def copy_posteo(nicho: str, pista: str, link: str = "", descripcion: str = "",
     datos = config.prompt_de_nicho(nicho, "datos.txt", "")
     if datos:
         p += "\n\n" + datos
+    # 02/12 (Tomix): reglas del copy del nicho, si tiene (bonsái: romper el mito de las décadas).
+    reglas = config.prompt_de_nicho(nicho, "copy_reglas.txt", "")
+    if reglas:
+        p += "\n\n" + reglas
     if descripcion:
         p += "\n\nDESCRIPCIÓN Y LECTURA DE VENTA DEL VIDEO:\n" + descripcion[:5000]
     if guion:
