@@ -305,7 +305,7 @@ def elegir_fuentes(nicho: str, cuantos: int, clase: str = "ASMR") -> list[Path]:
                 log.info("Salteo %s: mismo contenido que una fuente ya usada.", mp4.name[:44])
                 continue
             huellas.add(h)          # también evita repetir dentro de esta misma tanda
-            if nicho in VARIAR_CREADORES:
+            if nicho in ROTAR_CREADORES:
                 c = creador_de(cuerpo)
                 if por_creador.get(c, 0) >= MAX_POR_CREADOR:
                     continue        # le toca a otro creador (no se marca como usado)
@@ -322,8 +322,9 @@ def elegir_fuentes(nicho: str, cuantos: int, clase: str = "ASMR") -> list[Path]:
 # alternando perfiles, y no hay segunda versión muteada/repetida del mismo video.
 VARIAR_CREADORES = ("terrarios", "herbologia")
 MAX_POR_CREADOR = 1
-# Nichos que usan primero los videos HABLADOS (TRADUCIR) y después los mudos (01/12/2026).
-HABLADOS_PRIMERO = ("bonsai",)
+# Bonsái también rota creadores (01/12, Tomix), pero conserva MUTEADO/REPETIR cuando se
+# acaban las fuentes nuevas (VARIAR_CREADORES los apaga).
+ROTAR_CREADORES = VARIAR_CREADORES + ("bonsai",)
 
 
 def creador_de(ficha_txt: str) -> str:
@@ -1193,16 +1194,13 @@ def _producir(nicho: str, cuantos: int = 3, clase: str = "AUTO") -> tuple[list, 
         fuentes_a_demanda(nicho, cuantos)
     except Exception as e:  # noqa: BLE001 — buscar fuentes nuevas no puede voltear la tanda
         log.warning("Fuentes a demanda de %s falló: %s", nicho, str(e)[:120])
-    # AUTO (20/10/2026, decisión de Tomix): primero los MUDOS (ASMR), con guion inventado
-    # por Gemini con la fórmula ganadora. Solo si no quedan mudos se completa con
-    # hablados (doblaje).
+    # AUTO (01/12/2026, Tomix: "en todos, primero traducidos, después mudos"): primero los
+    # HABLADOS (TRADUCIR, se doblan), después los MUDOS (ASMR, guion de Gemini con la fórmula
+    # ganadora). Antes era al revés (20/10). Ver analisis/VENTAS_BONSAI_ORGANICO.md.
     if clase == "AUTO":
-        # (01/12, Tomix) En bonsái al revés: los hablados traducidos son los que venden
-        # (analisis/VENTAS_BONSAI_ORGANICO.md). Primero TRADUCIR, después ASMR.
-        primera, segunda = ("TRADUCIR", "ASMR") if nicho in HABLADOS_PRIMERO else ("ASMR", "TRADUCIR")
-        fuentes = [(p, primera) for p in elegir_fuentes(nicho, cuantos, clase=primera)]
+        fuentes = [(p, "TRADUCIR") for p in elegir_fuentes(nicho, cuantos, clase="TRADUCIR")]
         if len(fuentes) < cuantos:
-            fuentes += [(p, segunda) for p in elegir_fuentes(nicho, cuantos - len(fuentes), clase=segunda)]
+            fuentes += [(p, "ASMR") for p in elegir_fuentes(nicho, cuantos - len(fuentes), clase="ASMR")]
         for modo in (() if nicho in VARIAR_CREADORES else ("MUTEADO", "REPETIR")):
             if len(fuentes) < cuantos:
                 ya = {f for f, _ in fuentes}      # el mismo archivo no sale dos veces por tanda
