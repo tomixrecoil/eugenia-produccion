@@ -280,39 +280,39 @@ def elegir_fuentes(nicho: str, cuantos: int, clase: str = "ASMR") -> list[Path]:
     usados, huellas = _usados()
     out = []
     por_creador: dict[str, int] = {}
-    for d in _buckets(base):
-        for mp4 in sorted(d.glob("*.mp4")):
-            if _no_usar(mp4):
-                continue
-            m = re.search(r"__(\d+)", mp4.name)
-            if not m or m.group(1) in usados:
-                continue
-            txt = mp4.with_suffix(".txt")
-            cuerpo = txt.read_text(encoding="utf-8", errors="ignore") if txt.is_file() else ""
-            if "revisado2" not in cuerpo:     # sin verificar NO se toca
-                continue
-            if not _tiene_video(mp4):          # bajado roto: solo audio (stk-bonsa-232902, 28/10)
-                _a_dontuse(mp4, nicho, "sin_video")
-                continue
-            if _texto_quemado(mp4):            # subtítulos del creador -> saldrían dobles
-                _a_dontuse(mp4, nicho, "texto_quemado")
-                continue
-            # Último filtro, y el que el ID no cubre: el MISMO video bajado dos veces con
-            # IDs distintos. Se hashea recién acá (sobre los pocos candidatos que pasaron
-            # los otros filtros), no sobre las 400 fuentes de las carpetas.
-            h = registro_fuentes.huella(mp4)
-            if h and h in huellas:
-                log.info("Salteo %s: mismo contenido que una fuente ya usada.", mp4.name[:44])
-                continue
-            huellas.add(h)          # también evita repetir dentro de esta misma tanda
-            if nicho in ROTAR_CREADORES:
-                c = creador_de(cuerpo)
-                if por_creador.get(c, 0) >= MAX_POR_CREADOR:
-                    continue        # le toca a otro creador (no se marca como usado)
-                por_creador[c] = por_creador.get(c, 0) + 1
-            out.append(mp4)
-            if len(out) >= cuantos:
-                return out
+    mp4s = _preferido_primero(nicho, _ficha_de, [p for d in _buckets(base) for p in sorted(d.glob("*.mp4"))])
+    for mp4 in mp4s:
+        if _no_usar(mp4):
+            continue
+        m = re.search(r"__(\d+)", mp4.name)
+        if not m or m.group(1) in usados:
+            continue
+        txt = mp4.with_suffix(".txt")
+        cuerpo = txt.read_text(encoding="utf-8", errors="ignore") if txt.is_file() else ""
+        if "revisado2" not in cuerpo:     # sin verificar NO se toca
+            continue
+        if not _tiene_video(mp4):          # bajado roto: solo audio (stk-bonsa-232902, 28/10)
+            _a_dontuse(mp4, nicho, "sin_video")
+            continue
+        if _texto_quemado(mp4):            # subtítulos del creador -> saldrían dobles
+            _a_dontuse(mp4, nicho, "texto_quemado")
+            continue
+        # Último filtro, y el que el ID no cubre: el MISMO video bajado dos veces con
+        # IDs distintos. Se hashea recién acá (sobre los pocos candidatos que pasaron
+        # los otros filtros), no sobre las 400 fuentes de las carpetas.
+        h = registro_fuentes.huella(mp4)
+        if h and h in huellas:
+            log.info("Salteo %s: mismo contenido que una fuente ya usada.", mp4.name[:44])
+            continue
+        huellas.add(h)          # también evita repetir dentro de esta misma tanda
+        if nicho in VARIAR_CREADORES:
+            c = creador_de(cuerpo)
+            if por_creador.get(c, 0) >= MAX_POR_CREADOR:
+                continue        # le toca a otro creador (no se marca como usado)
+            por_creador[c] = por_creador.get(c, 0) + 1
+        out.append(mp4)
+        if len(out) >= cuantos:
+            return out
     return out
 
 
@@ -322,9 +322,20 @@ def elegir_fuentes(nicho: str, cuantos: int, clase: str = "ASMR") -> list[Path]:
 # alternando perfiles, y no hay segunda versión muteada/repetida del mismo video.
 VARIAR_CREADORES = ("terrarios", "herbologia")
 MAX_POR_CREADOR = 1
-# Bonsái también rota creadores (01/12, Tomix), pero conserva MUTEADO/REPETIR cuando se
-# acaban las fuentes nuevas (VARIAR_CREADORES los apaga).
-ROTAR_CREADORES = VARIAR_CREADORES + ("bonsai",)
+# Bonsái NO rota: primero Bonsai Empire (02/12, Tomix: "él es el ganador", la venta del 01/12
+# vino de un reel suyo). Sus videos van adelante; los otros creadores, cuando se acaban.
+CREADOR_PREFERIDO = {"bonsai": "bonsaiempire.com"}
+
+
+def _preferido_primero(nicho: str, ficha, items: list) -> list:
+    """Orden estable: los del creador preferido del nicho adelante. ficha(item) -> texto con el link de TikTok."""
+    pref = CREADOR_PREFERIDO.get(nicho)
+    return sorted(items, key=lambda i: creador_de(ficha(i)) != pref) if pref else items
+
+
+def _ficha_de(mp4: Path) -> str:
+    txt = mp4.with_suffix(".txt")
+    return txt.read_text(encoding="utf-8", errors="ignore") if txt.is_file() else ""
 
 
 def creador_de(ficha_txt: str) -> str:
@@ -406,6 +417,7 @@ def elegir_reuso(nicho: str, cuantos: int, modo: str) -> list[Path]:
             cand.append((ultima, mp4))
     if modo == "REPETIR":
         cand.sort(key=lambda x: x[0])           # el que hace más que no sale, primero
+    cand = _preferido_primero(nicho, lambda x: _ficha_de(x[1]), cand)
     out = []
     for _, mp4 in cand:
         if not _tiene_video(mp4):
@@ -435,6 +447,7 @@ def _bajar_candidatas(nicho: str, clase: str, maximo: int = 6, filtro=None) -> N
     cand = [e for e in man if e.get("nicho") == nicho and e.get("clase") == clase
             and "revisado2" in (e.get("txt") or "") and filtro(e)]
     cand.sort(key=lambda e: _peso(e.get("carpeta", "")), reverse=True)
+    cand = _preferido_primero(nicho, lambda e: e.get("txt") or "", cand)
     for e in cand[:maximo]:
         destino = carpeta_de(nicho) / clase / e["carpeta"] / e["archivo"]
         if destino.is_file():
