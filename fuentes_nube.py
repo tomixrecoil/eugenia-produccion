@@ -137,7 +137,8 @@ def nuevos(limite: int) -> int:
     # camino de la producción a demanda: intercala creadores, filtra texto quemado antes de
     # gastar una escucha de Gemini y sube cada fuente verificada al catálogo de R2. Va
     # después de guardar el manifiesto de arriba: lo relee y lo vuelve a escribir.
-    for nicho in producir_stock.VARIAR_CREADORES:
+    # Plantas primero: terrarios descarta casi todo por subtítulos y se come el tiempo (03/12).
+    for nicho in ("herbologia", "terrarios"):
         try:
             usados, huellas = producir_stock._usados()
             hay = producir_stock._disponibles(r2io.get_json(MANIFIESTO) or [], nicho, usados, huellas)
