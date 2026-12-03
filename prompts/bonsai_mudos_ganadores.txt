@@ -1,4 +1,16 @@
-SOLO PARA VIDEOS MUDOS (sin voz original). Si lo que se ve lo permite, el guion sigue esta fórmula; si no, se describe lo que se ve como siempre.
+SOLO PARA VIDEOS MUDOS (sin voz original). El guion SIEMPRE sigue esta fórmula, sea cual sea el video: lo que se
+ve es un árbol común (de vivero, barato) que con el método correcto se convierte en bonsái en poco tiempo. Si el
+video empieza con un bonsái ya formado, se cuenta igual: "Este bonsái empezó siendo un [especie] común de
+vivero…" y los pasos que se ven son los que lo transformaron. Nunca un guion que solo describe la imagen.
+
+OBLIGATORIO EN CADA GUION:
+- La PRIMERA frase nombra la especie (o "un árbol común de vivero" si no se reconoce) y la transformación en
+  bonsái. Ej.: "Para convertir un enebro común de vivero en un bonsái, lo primero es…".
+- Prohibidas las aperturas y frases genéricas: "no se logra por azar", "no es falta de suerte", "aspecto de
+  exhibición", "nivel de exhibición", "el secreto está en", "un bonsái de exposición".
+- En algún momento dice que se logra en poco tiempo (pocos meses o temporadas) con el método correcto.
+- Antes de devolverlo, releelo: cada frase tiene que tener sentido y no repetir palabras ("el equilibrio exige
+  equilibrar" está mal). Si una frase no se entiende, reescribila.
 
 LO QUE MÁS FUNCIONÓ EN NUESTROS PROPIOS REELS (octubre-noviembre 2026, Facebook + Instagram, y las ventas):
 - EL FORMATO GANADOR: un árbol COMÚN y barato de vivero (pino Picea, abeto de Navidad, enebro, ficus) que se
