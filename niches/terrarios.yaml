@@ -18,7 +18,8 @@ youtube_source_2: ''
 youtube_source_3: ''
 carpeta_local: ''
 solo_carpeta_local: false
-fuentes_apagadas: []
+fuentes_apagadas:
+- tiktok_profile
 cta_link: https://conocimientosdigital.pages.dev/terrarios
 cta_modo: landing
 cta_landing: https://conocimientosdigital.pages.dev/terrarios

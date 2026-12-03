@@ -280,6 +280,7 @@ def elegir_fuentes(nicho: str, cuantos: int, clase: str = "ASMR") -> list[Path]:
     usados, huellas = _usados()
     out = []
     por_creador: dict[str, int] = {}
+    apagados = _creadores_apagados(nicho)
     mp4s = _preferido_primero(nicho, _ficha_de, [p for d in _buckets(base) for p in sorted(d.glob("*.mp4"))])
     for mp4 in mp4s:
         if _no_usar(mp4):
@@ -296,6 +297,11 @@ def elegir_fuentes(nicho: str, cuantos: int, clase: str = "ASMR") -> list[Path]:
             continue
         if _texto_quemado(mp4):            # subtítulos del creador -> saldrían dobles
             _a_dontuse(mp4, nicho, "texto_quemado")
+            continue
+        if creador_de(cuerpo) in apagados:
+            continue
+        if nicho in SIN_SUBTITULOS and _subtitulos_quemados(mp4):
+            _a_dontuse(mp4, nicho, "subtitulos")
             continue
         # Último filtro, y el que el ID no cubre: el MISMO video bajado dos veces con
         # IDs distintos. Se hashea recién acá (sobre los pocos candidatos que pasaron
@@ -343,6 +349,30 @@ def _ficha_de(mp4: Path) -> str:
 def creador_de(ficha_txt: str) -> str:
     m = re.search(r"tiktok\.com/@([\w.\-]+)", ficha_txt or "")
     return m.group(1).lower() if m else "?"
+
+
+def _creadores_apagados(nicho: str) -> set[str]:
+    """Creadores de los perfiles apagados en el panel (`fuentes_apagadas`): sus videos ya
+    catalogados tampoco se usan (03/12, Tomix: el de terrarios que subtitula todo)."""
+    try:
+        n = config.load_niche(nicho)
+    except Exception:  # noqa: BLE001
+        return set()
+    return {creador_de(getattr(n, s, "") or "") for s in n.fuentes_apagadas} - {"?"}
+
+
+# 03/12 (Tomix): en terrarios no se usan videos con subtítulos del creador: la cinta
+# borrosa tapaba casi todo el video. Se descartan con el detector de la cinta.
+SIN_SUBTITULOS = ("terrarios",)
+
+
+def _subtitulos_quemados(mp4: Path) -> bool:
+    try:
+        from src import texto_quemado
+        return texto_quemado.detectar(mp4) is not None
+    except Exception as e:  # noqa: BLE001
+        log.warning("No pude revisar subtítulos de %s (%s).", mp4.name[:40], str(e)[:80])
+        return False
 
 
 def _alternar_perfiles(vids: list[dict]) -> list[dict]:
@@ -446,8 +476,10 @@ def _bajar_candidatas(nicho: str, clase: str, maximo: int = 6, filtro=None) -> N
     if filtro is None:
         def filtro(e):
             return e.get("tid") not in usados and e.get("md5") not in huellas
+    apagados = _creadores_apagados(nicho)
     cand = [e for e in man if e.get("nicho") == nicho and e.get("clase") == clase
-            and "revisado2" in (e.get("txt") or "") and filtro(e)]
+            and "revisado2" in (e.get("txt") or "") and filtro(e)
+            and creador_de(e.get("txt") or "") not in apagados]
     cand.sort(key=lambda e: _peso(e.get("carpeta", "")), reverse=True)
     cand = _preferido_primero(nicho, lambda e: e.get("txt") or "", cand)
     for e in cand[:maximo]:
