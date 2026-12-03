@@ -324,6 +324,15 @@ def elegir_fuentes(nicho: str, cuantos: int, clase: str = "ASMR") -> list[Path]:
 # y un hablado sale una sola vez: traducido o muteado, no los dos. Hasta el 03/12 era "1 por
 # creador por tanda": con pocos creadores salía 1 reel por día (Tomix: los mudos se reusan).
 VARIAR_CREADORES = ("terrarios", "herbologia")
+# Creadores de más (03/12, Tomix: "creadores nuevos, en otros idiomas"): el panel tiene 4
+# lugares de TikTok y no alcanzan. Se catalogan igual que los del panel (texto quemado y,
+# en terrarios, subtítulos: se descartan solos). Investigados el 03/12; videos sin mirar.
+PERFILES_EXTRA = {
+    "terrarios": ("herptime", "terra.philippines", "omeshop", "eco_treasures",
+                  "minneterrariums", "tiny_terra.mk", "rooseveltspdx"),
+    "herbologia": ("aliasherbals", "salud.holstica6", "hekimzade", "bloomingearthherbal",
+                   "averyapothecary", "herbalishapothecary", "cedarhillhomestead", "haranguito"),
+}
 
 
 def _intercalar(nicho: str, ficha, items: list) -> list:
@@ -566,6 +575,7 @@ def fuentes_a_demanda(nicho: str, cuantos: int) -> int:
     if niche is None:
         return 0
     perfiles = [u for u in config.fuentes_de(niche) if "tiktok.com" in (u or "")]
+    perfiles += [f"https://www.tiktok.com/@{c}" for c in PERFILES_EXTRA.get(nicho, ())]
     if not perfiles:
         log.info("%s: sin perfiles de TikTok prendidos para buscar fuentes.", nicho)
         return 0
