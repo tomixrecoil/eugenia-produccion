@@ -999,6 +999,15 @@ def sintetizar_voz(guion: str, clave: str, niche, solo_charon: bool = False,
 
     voces = carpeta_de("hidroponia") / "_VOCES"
     voces.mkdir(parents=True, exist_ok=True)
+    # 03/12 (Tomix): terrarios y plantas salen SIEMPRE con Charon, nunca Antonio (Antonio es
+    # para hidroponía y bonsái). Reemplaza a Dalia/Jorge (voz_edge) en esos dos.
+    if niche.name in SOLO_CHARON:
+        from src import voz_charon
+        try:
+            v, align = voz_charon.sintetizar_con_timing(guion, voces / f"voz_{clave}.wav")
+        except Exception as e:  # noqa: BLE001 — sin Charon se corta la tanda, no se descarta la fuente
+            raise CuotaAgotada(f"Charon no disponible: {str(e)[:80]}")
+        return v, align, "Google/Charon"
     # Voz gratuita de Microsoft fija por nicho (14/11, Tomix: terrarios = Dalia). Va en
     # niches/<nicho>.yaml como `voz_edge`. No gasta créditos de ElevenLabs.
     edge = voz_edge_de(niche)
@@ -1056,6 +1065,9 @@ def sintetizar_voz(guion: str, clave: str, niche, solo_charon: bool = False,
             except Exception as e:  # noqa: BLE001
                 raise CuotaAgotada(f"Antonio, Antoni y Charon sin cuota ({str(ultimo)[:60]} / {str(e)[:60]})")
     return v, align, usada
+
+
+SOLO_CHARON = ("terrarios", "herbologia")
 
 
 def voz_edge_de(niche) -> str:
