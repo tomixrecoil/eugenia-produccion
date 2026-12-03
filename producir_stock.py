@@ -901,17 +901,31 @@ def con_bloque_oferta(copy: str, nicho: str) -> str:
     return con_cta_comentario(copy + "\n\n" + bloque, nicho)
 
 
+_LATIDOS: dict = {}
+
+
 def latido(nombre: str, **campos) -> None:
     """Escribe state/<nombre>_heartbeat.json con pid+ts. El panel lo lee para pintar la
     cinta del pipeline: >3 min sin latido = 'sin señal' (amarillo), >10 = muerto (gris).
-    Nunca debe romper al que lo llama: es telemetría, no lógica."""
+    Nunca debe romper al que lo llama: es telemetría, no lógica.
+
+    03/12: en la nube además sube torre/<nombre>.json a R2, para que Agent Tower muestre
+    cada paso en vivo (analisis/AGENT_TOWER.md). Espera 5 s como mucho: no frena nada."""
     import json
     from datetime import datetime, timezone
     try:
+        campos = {**_LATIDOS.get(nombre, {}), **campos}   # un paso nuevo conserva nicho y video
+        _LATIDOS[nombre] = campos
         f = ROOT / "state" / f"{nombre}_heartbeat.json"
         f.parent.mkdir(parents=True, exist_ok=True)
         campos.update(pid=os.getpid(), ts=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
         f.write_text(json.dumps(campos, ensure_ascii=False), encoding="utf-8")
+        import r2io
+        if r2io.en_nube():
+            import threading
+            t = threading.Thread(target=r2io.put_json, args=(f"torre/{nombre}.json", dict(campos)), daemon=True)
+            t.start()
+            t.join(5)
     except Exception:  # noqa: BLE001
         pass
 
@@ -1166,6 +1180,7 @@ def renderizar_reel(nicho: str, clave: str, mp4: Path, guion: str, niche,
 
     v, align, usada = sintetizar_voz(guion, clave, niche, solo_charon=solo_charon,
                                      sin_voz_no_marca=sin_voz_no_marca)
+    latido("productor", etapa="armado", voz=usada or "")
     v = Path(v)
     # Normalizada para que no suba y baje sola entre frases (Charon las genera de a una).
     norm = v.with_name("norm_" + v.name)
@@ -1258,8 +1273,11 @@ def producir(nicho: str, cuantos: int = 3, clase: str = "AUTO") -> tuple[list, l
     if not _tomar_lock():
         return ([], ["ya hay otra producción en curso; probá en un rato"])
     try:
+        latido("productor", corriendo=True, etapa="eligiendo", nicho=nicho, video_actual="",
+               guion="", copy="", voz="", hechos=0)
         return _producir(nicho, cuantos, clase=clase)
     finally:
+        latido("productor", corriendo=False, etapa="")
         _soltar_lock()
 
 
@@ -1320,8 +1338,8 @@ def _producir(nicho: str, cuantos: int = 3, clase: str = "AUTO") -> tuple[list, 
         elif clase == "REPETIR":
             clave += f"-r{len(_usos_de(nicho).get(tid, [])) + 1}"
         try:
-            latido("productor", corriendo=True, etapa="produciendo", nicho=nicho,
-                   video_actual=clave, hechos=len(hechos))
+            latido("productor", corriendo=True, etapa="guion", nicho=nicho,
+                   video_actual=clave, hechos=len(hechos), guion="", copy="", voz="")
             pista = re.sub(r"__\d+.*", "", mp4.name).replace("-", " ") or nicho
             out = ROOT / "output" / nicho / clave
             # Guion por el camino OFICIAL: Gemini mira el video, prompts/ manda.
@@ -1329,6 +1347,7 @@ def _producir(nicho: str, cuantos: int = 3, clase: str = "AUTO") -> tuple[list, 
             # ASMR). Un solo camino (02/11): la repetición usa el mismo texto que los nuevos.
             guion = guion_del_pipeline(nicho, niche, clave, mp4, out,
                                        clase="ASMR" if clase in ("MUTEADO", "REPETIR") else clase)
+            latido("productor", etapa="copy", guion=(guion or "")[:600])
             desc_f = out / "descripcion_gemini.txt"
             desc = desc_f.read_text(encoding="utf-8", errors="ignore") if desc_f.is_file() else ""
             desc = re.split(r"===\s*DESCRIPCIÓN DEL VIDEO", desc, maxsplit=1)[-1] if desc else ""
@@ -1338,6 +1357,7 @@ def _producir(nicho: str, cuantos: int = 3, clase: str = "AUTO") -> tuple[list, 
                 errores.append(f"{clave}: Gemini no devolvió guion o copy")
                 continue
 
+            latido("productor", etapa="voz", copy=copy[:600])
             final, usada = renderizar_reel(nicho, clave, mp4, guion, niche,
                                            mutear=clase in ("MUTEADO", "TRADUCIR"))
 
@@ -1353,6 +1373,7 @@ def _producir(nicho: str, cuantos: int = 3, clase: str = "AUTO") -> tuple[list, 
             # PORTADA (08/11/2026): la IA elige del video TERMINADO el cuadro más llamativo, cuando el
             # subtítulo dice una palabra clave. Instagram la usa por `thumb_offset`, Facebook por el jpg.
             portada_extras = {}
+            latido("productor", etapa="portada")
             try:
                 from src import portada as _portada
                 pt = _portada.elegir(final, nicho)
@@ -1364,6 +1385,7 @@ def _producir(nicho: str, cuantos: int = 3, clase: str = "AUTO") -> tuple[list, 
                                           "portada_key": f"reels/{clave}_portada.jpg"}
             except Exception as e:  # noqa: BLE001
                 log.warning("Portada: %s", str(e)[:100])
+            latido("productor", etapa="stock")
             armar_stock.agregar(nicho, clave, final, copy, pista[:40],
                                 voz=usada, guion=guion, tipo=tipo,
                                 extras={"arreglado": True, "descripcion": (desc or "")[:8000],

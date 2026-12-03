@@ -89,10 +89,12 @@ def nuevos(limite: int) -> int:
     subidos = 0
     for fuente, f in cf.FUENTES.items():
         nicho = NICHO_DE[fuente]
+        producir_stock.latido("catalogo", corriendo=True, etapa="buscando", nicho=nicho, video="")
         vids = [v for v in cf.listar(f["perfiles"]) if v["id"] not in conocidos]
         vids.sort(key=lambda v: -v["vistas"])
         log.info("%s: %d videos nuevos en TikTok (bajo hasta %d).", nicho, len(vids), limite)
         for v in vids[:limite]:
+            producir_stock.latido("catalogo", etapa="bajando", video=v["id"])
             try:
                 from src import download
                 crudo = Path(download.download_video(cf._url_video(v), _tmp()))
@@ -105,6 +107,7 @@ def nuevos(limite: int) -> int:
                 continue
             med = audio_voz.analizar(crudo)
             clase = cf.CLASES.get(med["clase"], "dudosos")
+            producir_stock.latido("catalogo", etapa="escuchando")
             r = _escuchar(crudo, fuente)
             if r:                                   # Gemini decide; el filtro local orienta
                 clase = "TRADUCIR" if r["voz"] else "ASMR"
@@ -140,6 +143,7 @@ def nuevos(limite: int) -> int:
     # Plantas primero: terrarios descarta casi todo por subtítulos y se come el tiempo (03/12).
     for nicho in ("herbologia", "terrarios"):
         try:
+            producir_stock.latido("catalogo", corriendo=True, etapa="buscando", nicho=nicho, video="")
             usados, huellas = producir_stock._usados()
             hay = producir_stock._disponibles(r2io.get_json(MANIFIESTO) or [], nicho, usados, huellas)
             subidos += producir_stock.fuentes_a_demanda(nicho, hay + limite)
@@ -197,7 +201,10 @@ def main() -> int:
         log.error("Esto es para la nube (falta PUERTA_R2_URL). En la PC: catalogar_fuente.py.")
         return 1
     if a.accion == "nuevos":
-        return nuevos(a.limite)
+        try:
+            return nuevos(a.limite)
+        finally:
+            producir_stock.latido("catalogo", corriendo=False, etapa="")
     return revisar(a.limite, a.incluir_usados)
 
 
