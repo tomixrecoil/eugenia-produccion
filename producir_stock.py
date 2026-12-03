@@ -322,6 +322,8 @@ def elegir_fuentes(nicho: str, cuantos: int, clase: str = "ASMR") -> list[Path]:
 # alternando perfiles, y no hay segunda versión muteada/repetida del mismo video.
 VARIAR_CREADORES = ("terrarios", "herbologia")
 MAX_POR_CREADOR = 1
+# Nichos que hacen primero mudos (MUTEADO y ASMR, guion con la fórmula ganadora) (03/12).
+MUDOS_PRIMERO = ("bonsai",)
 # Bonsái NO rota: primero Bonsai Empire (02/12, Tomix: "él es el ganador", la venta del 01/12
 # vino de un reel suyo). Sus videos van adelante; los otros creadores, cuando se acaban.
 CREADOR_PREFERIDO = {"bonsai": "bonsaiempire.com"}
@@ -1214,7 +1216,17 @@ def _producir(nicho: str, cuantos: int = 3, clase: str = "AUTO") -> tuple[list, 
     # AUTO (01/12/2026, Tomix: "en todos, primero traducidos, después mudos"): primero los
     # HABLADOS (TRADUCIR, se doblan), después los MUDOS (ASMR, guion de Gemini con la fórmula
     # ganadora). Antes era al revés (20/10). Ver analisis/VENTAS_BONSAI_ORGANICO.md.
-    if clase == "AUTO":
+    if clase == "AUTO" and nicho in MUDOS_PRIMERO:
+        # 03/12 (Tomix: "primero los mudos con la fórmula"): la venta del 01/12 fue un MUTEADO.
+        fuentes = []
+        for modo in ("MUTEADO", "ASMR", "TRADUCIR", "REPETIR"):
+            if len(fuentes) < cuantos:
+                ya = {f for f, _ in fuentes}
+                n = cuantos - len(fuentes)
+                nuevas = (elegir_reuso(nicho, n, modo) if modo in ("MUTEADO", "REPETIR")
+                          else elegir_fuentes(nicho, n, clase=modo))
+                fuentes += [(p, modo) for p in nuevas if p not in ya]
+    elif clase == "AUTO":
         fuentes = [(p, "TRADUCIR") for p in elegir_fuentes(nicho, cuantos, clase="TRADUCIR")]
         if len(fuentes) < cuantos:
             fuentes += [(p, "ASMR") for p in elegir_fuentes(nicho, cuantos - len(fuentes), clase="ASMR")]
