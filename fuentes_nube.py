@@ -132,6 +132,18 @@ def nuevos(limite: int) -> int:
     if subidos and not r2io.put_json(MANIFIESTO, man):
         log.error("Subí %d videos pero NO pude guardar el manifiesto.", subidos)
         return 1
+    # 03/12 (Tomix): terrarios y plantas también se catalogan de noche, como hidroponía y
+    # bonsái (antes solo bajaban lo que faltaba ese día y producían 1 por día). Va por el
+    # camino de la producción a demanda: intercala creadores, filtra texto quemado antes de
+    # gastar una escucha de Gemini y sube cada fuente verificada al catálogo de R2. Va
+    # después de guardar el manifiesto de arriba: lo relee y lo vuelve a escribir.
+    for nicho in producir_stock.VARIAR_CREADORES:
+        try:
+            usados, huellas = producir_stock._usados()
+            hay = producir_stock._disponibles(r2io.get_json(MANIFIESTO) or [], nicho, usados, huellas)
+            subidos += producir_stock.fuentes_a_demanda(nicho, hay + limite)
+        except Exception as e:  # noqa: BLE001 — un nicho no frena al otro
+            log.warning("%s: no pude catalogar (%s).", nicho, str(e)[:120])
     log.info("Nuevos catalogados: %d", subidos)
     return 0
 

@@ -33,6 +33,7 @@ import os
 import re
 import subprocess
 import sys
+from itertools import zip_longest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -279,9 +280,9 @@ def elegir_fuentes(nicho: str, cuantos: int, clase: str = "ASMR") -> list[Path]:
     base = carpeta_de(nicho) / clase
     usados, huellas = _usados()
     out = []
-    por_creador: dict[str, int] = {}
     apagados = _creadores_apagados(nicho)
     mp4s = _preferido_primero(nicho, _ficha_de, [p for d in _buckets(base) for p in sorted(d.glob("*.mp4"))])
+    mp4s = _intercalar(nicho, _ficha_de, mp4s)
     for mp4 in mp4s:
         if _no_usar(mp4):
             continue
@@ -311,11 +312,6 @@ def elegir_fuentes(nicho: str, cuantos: int, clase: str = "ASMR") -> list[Path]:
             log.info("Salteo %s: mismo contenido que una fuente ya usada.", mp4.name[:44])
             continue
         huellas.add(h)          # también evita repetir dentro de esta misma tanda
-        if nicho in VARIAR_CREADORES:
-            c = creador_de(cuerpo)
-            if por_creador.get(c, 0) >= MAX_POR_CREADOR:
-                continue        # le toca a otro creador (no se marca como usado)
-            por_creador[c] = por_creador.get(c, 0) + 1
         out.append(mp4)
         if len(out) >= cuantos:
             return out
@@ -324,12 +320,21 @@ def elegir_fuentes(nicho: str, cuantos: int, clase: str = "ASMR") -> list[Path]:
 
 # Plantas medicinales salió 8 de 8 del mismo TikToker (miremedionatural10) y cada video dos
 # veces (traducido + muteado). Tomix, 18/11: "no puede ser una sola cuenta de TikTok".
-# En estos nichos: como mucho MAX_POR_CREADOR por tanda, los candidatos se bajan
-# alternando perfiles, y no hay segunda versión muteada/repetida del mismo video.
+# En estos nichos los creadores se INTERCALAN (el mejor de cada uno, después el segundo...)
+# y un hablado sale una sola vez: traducido o muteado, no los dos. Hasta el 03/12 era "1 por
+# creador por tanda": con pocos creadores salía 1 reel por día (Tomix: los mudos se reusan).
 VARIAR_CREADORES = ("terrarios", "herbologia")
-MAX_POR_CREADOR = 1
-# Nichos que hacen primero mudos (MUTEADO y ASMR, guion con la fórmula ganadora) (03/12).
-MUDOS_PRIMERO = ("bonsai",)
+
+
+def _intercalar(nicho: str, ficha, items: list) -> list:
+    """En VARIAR_CREADORES: el primero de cada creador, después el segundo de cada uno...
+    respetando el orden que traían. En los otros nichos, igual que venía."""
+    if nicho not in VARIAR_CREADORES:
+        return items
+    grupos: dict[str, list] = {}
+    for i in items:
+        grupos.setdefault(creador_de(ficha(i)), []).append(i)
+    return [x for fila in zip_longest(*grupos.values()) for x in fila if x is not None]
 # Bonsái NO rota: primero Bonsai Empire (02/12, Tomix: "él es el ganador", la venta del 01/12
 # vino de un reel suyo). Sus videos van adelante; los otros creadores, cuando se acaban.
 CREADOR_PREFERIDO = {"bonsai": "bonsaiempire.com"}
@@ -431,16 +436,20 @@ def elegir_reuso(nicho: str, cuantos: int, modo: str) -> list[Path]:
     import r2io
     clase = "TRADUCIR" if modo == "MUTEADO" else "ASMR"
     usos = _usos_de(nicho)
+
+    def apto(u: list) -> bool:
+        # En VARIAR_CREADORES un hablado sale una sola vez (18/11): solo se mutea si nunca salió.
+        return _apto_reuso(modo, u) and not (modo == "MUTEADO" and nicho in VARIAR_CREADORES and u)
     if r2io.en_nube():
         _bajar_candidatas(nicho, clase, maximo=cuantos + 4,
-                          filtro=lambda e: _apto_reuso(modo, usos.get(e.get("tid"), [])))
+                          filtro=lambda e: apto(usos.get(e.get("tid"), [])))
     cand = []
     for d in _buckets(carpeta_de(nicho) / clase):
         for mp4 in sorted(d.glob("*.mp4")):
             if _no_usar(mp4):
                 continue
             m = re.search(r"__(\d+)", mp4.name)
-            if not m or not _apto_reuso(modo, usos.get(m.group(1), [])):
+            if not m or not apto(usos.get(m.group(1), [])):
                 continue
             txt = mp4.with_suffix(".txt")
             if "revisado2" not in (txt.read_text(encoding="utf-8", errors="ignore") if txt.is_file() else ""):
@@ -450,6 +459,8 @@ def elegir_reuso(nicho: str, cuantos: int, modo: str) -> list[Path]:
     if modo == "REPETIR":
         cand.sort(key=lambda x: x[0])           # el que hace más que no sale, primero
     cand = _preferido_primero(nicho, lambda x: _ficha_de(x[1]), cand)
+    cand = _intercalar(nicho, lambda x: _ficha_de(x[1]), cand)
+    apagados = _creadores_apagados(nicho)
     out = []
     for _, mp4 in cand:
         if not _tiene_video(mp4):
@@ -457,6 +468,11 @@ def elegir_reuso(nicho: str, cuantos: int, modo: str) -> list[Path]:
             continue
         if _texto_quemado(mp4):
             _a_dontuse(mp4, nicho, "texto_quemado")
+            continue
+        if creador_de(_ficha_de(mp4)) in apagados:
+            continue
+        if nicho in SIN_SUBTITULOS and _subtitulos_quemados(mp4):
+            _a_dontuse(mp4, nicho, "subtitulos")
             continue
         out.append(mp4)
         if len(out) >= cuantos:
@@ -482,6 +498,7 @@ def _bajar_candidatas(nicho: str, clase: str, maximo: int = 6, filtro=None) -> N
             and creador_de(e.get("txt") or "") not in apagados]
     cand.sort(key=lambda e: _peso(e.get("carpeta", "")), reverse=True)
     cand = _preferido_primero(nicho, lambda e: e.get("txt") or "", cand)
+    cand = _intercalar(nicho, lambda e: e.get("txt") or "", cand)
     for e in cand[:maximo]:
         destino = carpeta_de(nicho) / clase / e["carpeta"] / e["archivo"]
         if destino.is_file():
@@ -595,7 +612,7 @@ def fuentes_a_demanda(nicho: str, cuantos: int) -> int:
             nuevos_descartes.append(v["id"])
             crudo.unlink(missing_ok=True)
             continue
-        if _texto_quemado(crudo):           # antes de gastar una escucha de Gemini
+        if _texto_quemado(crudo) or (nicho in SIN_SUBTITULOS and _subtitulos_quemados(crudo)):
             log.info("%s tiene texto quemado: lo salteo.", v["id"])
             nuevos_descartes.append(v["id"])
             crudo.unlink(missing_ok=True)
@@ -1245,28 +1262,24 @@ def _producir(nicho: str, cuantos: int = 3, clase: str = "AUTO") -> tuple[list, 
         fuentes_a_demanda(nicho, cuantos)
     except Exception as e:  # noqa: BLE001 — buscar fuentes nuevas no puede voltear la tanda
         log.warning("Fuentes a demanda de %s falló: %s", nicho, str(e)[:120])
-    # AUTO (01/12/2026, Tomix: "en todos, primero traducidos, después mudos"): primero los
-    # HABLADOS (TRADUCIR, se doblan), después los MUDOS (ASMR, guion de Gemini con la fórmula
-    # ganadora). Antes era al revés (20/10). Ver analisis/VENTAS_BONSAI_ORGANICO.md.
-    if clase == "AUTO" and nicho in MUDOS_PRIMERO:
-        # 03/12 (Tomix: "primero los mudos con la fórmula"): la venta del 01/12 fue un MUTEADO.
-        fuentes = []
-        for modo in ("MUTEADO", "ASMR", "TRADUCIR", "REPETIR"):
-            if len(fuentes) < cuantos:
-                ya = {f for f, _ in fuentes}
-                n = cuantos - len(fuentes)
+    # AUTO (03/12/2026, Tomix: "la prioridad es crear videos con la fórmula ganadora en los
+    # mudos"; "los mudos se reusan siempre en todos los nichos"): en los 4, mudo y hablado
+    # alternados empezando por un mudo (la cola publica uno de cada uno por día). Mudos:
+    # hablados sin audio (MUTEADO), mudos nuevos (ASMR) y mudos ya usados con guion nuevo
+    # (REPETIR), todos con guion de Gemini y la fórmula. Antes (01/12) iban primero hablados.
+    if clase == "AUTO":
+        mudos = []
+        for modo in ("MUTEADO", "ASMR", "REPETIR"):
+            if len(mudos) < cuantos:
+                ya = {f for f, _ in mudos}      # el mismo archivo no sale dos veces por tanda
+                n = cuantos - len(mudos)
                 nuevas = (elegir_reuso(nicho, n, modo) if modo in ("MUTEADO", "REPETIR")
-                          else elegir_fuentes(nicho, n, clase=modo))
-                fuentes += [(p, modo) for p in nuevas if p not in ya]
-    elif clase == "AUTO":
-        fuentes = [(p, "TRADUCIR") for p in elegir_fuentes(nicho, cuantos, clase="TRADUCIR")]
-        if len(fuentes) < cuantos:
-            fuentes += [(p, "ASMR") for p in elegir_fuentes(nicho, cuantos - len(fuentes), clase="ASMR")]
-        for modo in (() if nicho in VARIAR_CREADORES else ("MUTEADO", "REPETIR")):
-            if len(fuentes) < cuantos:
-                ya = {f for f, _ in fuentes}      # el mismo archivo no sale dos veces por tanda
-                fuentes += [(p, modo) for p in elegir_reuso(nicho, cuantos - len(fuentes), modo)
-                            if p not in ya]
+                          else elegir_fuentes(nicho, n, clase="ASMR"))
+                mudos += [(p, modo) for p in nuevas if p not in ya]
+        ya = {f for f, _ in mudos}
+        hablados = [(p, "TRADUCIR") for p in elegir_fuentes(nicho, cuantos, clase="TRADUCIR")
+                    if p not in ya]
+        fuentes = [x for par in zip_longest(mudos, hablados) for x in par if x][:cuantos]
     else:
         fuentes = [(p, clase) for p in elegir_fuentes(nicho, cuantos, clase=clase)]
     if not fuentes:
