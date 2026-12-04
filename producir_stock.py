@@ -763,6 +763,7 @@ def guion_del_pipeline(nicho: str, niche, clave: str, mp4: Path, out: Path,
         descripcion = cache.read_text(encoding="utf-8", errors="ignore")
         log.info("Descripción cacheada (%d chars): no re-subo el video.", len(descripcion))
     else:
+        latido("productor", etapa="analisis")
         descripcion = analyze.analyze_video(mp4, niche.gemini_prompt,
                                             secrets.gemini_api_key, secrets.gemini_model)
         out.mkdir(parents=True, exist_ok=True)
@@ -770,6 +771,7 @@ def guion_del_pipeline(nicho: str, niche, clave: str, mp4: Path, out: Path,
     transcripcion, visual = _split_analysis(descripcion)
     modo = "translate" if clase == "TRADUCIR" else "describe"
     fuente_texto = (transcripcion if clase == "TRADUCIR" else visual) or descripcion
+    latido("productor", etapa="guion", descripcion=" ".join(fuente_texto.split())[:400])
     # SIN TOPE (19/10/2026, pedido de Tomix): antes había un tope fijo de 42 s y todos
     # los guiones salían cortos. Ahora Gemini recibe la duración REAL del video, la
     # velocidad de la voz y cuántas palabras entran, y escribe para cubrirlo entero. Si
@@ -1180,7 +1182,7 @@ def renderizar_reel(nicho: str, clave: str, mp4: Path, guion: str, niche,
 
     v, align, usada = sintetizar_voz(guion, clave, niche, solo_charon=solo_charon,
                                      sin_voz_no_marca=sin_voz_no_marca)
-    latido("productor", etapa="armado", voz=usada or "")
+    latido("productor", etapa="montaje", voz=usada or "")
     v = Path(v)
     # Normalizada para que no suba y baje sola entre frases (Charon las genera de a una).
     norm = v.with_name("norm_" + v.name)
@@ -1216,6 +1218,7 @@ def renderizar_reel(nicho: str, clave: str, mp4: Path, guion: str, niche,
     # Black 92 sin importar lo que se cambiara en el panel (Subtítulos). El otro
     # camino de producción (src/pipeline._process_media) ya lo hacía bien; acá
     # faltaba. Confirmado con Tomix: cambiaba fuente/tamaño y no se notaba nada.
+    latido("productor", etapa="subtitulos")
     ass = subtitles.construir_ass(
         align, out / "subs.ass",
         font=niche.subtitle_font, font_size=niche.subtitle_font_size,
@@ -1238,6 +1241,7 @@ def renderizar_reel(nicho: str, clave: str, mp4: Path, guion: str, niche,
     mk = ROOT / niche.mockup_file
     lg = ROOT / niche.logo_file
     if niche.add_mockup and mk.exists():
+        latido("productor", etapa="mockup")
         # MOCKUP GRANDE (19/10/2026): ocupa el espacio libre entre el logo y los
         # subtítulos, sin deformar. "Tamaño" del panel = fracción de ese máximo (1 = lo
         # más grande que entra sin tapar nada). Se le recorta el borde transparente para
@@ -1259,6 +1263,7 @@ def renderizar_reel(nicho: str, clave: str, mp4: Path, guion: str, niche,
         final = videoedit.overlay_last_secs(final, recortado, niche.mockup_seconds,
                                             out / "final.mp4", ancho_px=ancho, y_px=y)
     if niche.add_logo and lg.exists():
+        latido("productor", etapa="logo")
         final = videoedit.overlay_logo(final, lg, out / "con_logo.mp4",
                                        niche.logo_scale, niche.logo_position)
     final = videoedit.normalize_for_publish(final, out / "publicar.mp4")
@@ -1338,8 +1343,9 @@ def _producir(nicho: str, cuantos: int = 3, clase: str = "AUTO") -> tuple[list, 
         elif clase == "REPETIR":
             clave += f"-r{len(_usos_de(nicho).get(tid, [])) + 1}"
         try:
-            latido("productor", corriendo=True, etapa="guion", nicho=nicho,
-                   video_actual=clave, hechos=len(hechos), guion="", copy="", voz="")
+            latido("productor", corriendo=True, etapa="seleccion", nicho=nicho,
+                   video_actual=clave, hechos=len(hechos), guion="", copy="", voz="",
+                   descripcion="", clase=clase)
             pista = re.sub(r"__\d+.*", "", mp4.name).replace("-", " ") or nicho
             out = ROOT / "output" / nicho / clave
             # Guion por el camino OFICIAL: Gemini mira el video, prompts/ manda.
