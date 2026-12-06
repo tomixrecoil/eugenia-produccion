@@ -155,7 +155,7 @@ def main() -> int:
         except Exception as e:  # noqa: BLE001
             msg = str(e)
             print(f"  {rid}: YouTube falló: {msg[:200]}")
-            if "quota" in msg.lower():
+            if "quota" in msg.lower() or "exceeded the number of videos" in msg.lower():   # 06/12: tope diario del CANAL, no de la API
                 print("Sin cupo de YouTube por hoy: mañana sigue.")
                 break
             continue
