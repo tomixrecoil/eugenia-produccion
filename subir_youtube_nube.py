@@ -43,7 +43,10 @@ import os  # noqa: E402
 
 REGISTRO = "stock/youtube.json"
 # YouTube da 10.000 unidades por día y cada subida gasta 1.600: entran 6 por día.
-MAX_POR_CORRIDA = 6
+# 06/12: Google ya no cobra 1.600 unidades por subida. Desde junio de 2026 las subidas tienen su
+# propio cupo: 100 por día por proyecto (developers.google.com/youtube/v3/determine_quota_cost).
+# Con 6 por día el atraso no bajaba nunca. 30 por corrida deja margen para dos corridas en el día.
+MAX_POR_CORRIDA = 30
 # Un solo canal para todo (Tomix, 18/11): cada nicho usa SU permiso si está cargado en
 # Credenciales (YT_REFRESH_<NICHO>); si está vacío, el primero conectado de esta lista.
 # Para mandar todo a un canal, alcanza con conectar ese canal en uno solo de los campos.
