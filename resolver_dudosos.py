@@ -93,10 +93,13 @@ def escuchar(mp4: Path, claves: list[str]) -> dict:
                    capture_output=True, timeout=240)
     txt, ultimo = None, None
     for clave in claves:
-        cli = genai.Client(api_key=clave)
+        cli = genai.Client(api_key=clave, http_options={"timeout": 300_000})
         try:
             u = cli.files.upload(file=str(tmp))
+            tope = time.monotonic() + 180
             while u.state.name == "PROCESSING":
+                if time.monotonic() > tope:
+                    raise TimeoutError("Google tardó demasiado en procesar el audio")
                 time.sleep(2)
                 u = cli.files.get(name=u.name)
         except Exception as e:  # noqa: BLE001

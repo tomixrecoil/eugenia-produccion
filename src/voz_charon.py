@@ -98,7 +98,7 @@ def _generar(texto: str, clave: str, modelo: str, voz: str = VOZ, seed: int | No
     from google import genai
     from google.genai import types
 
-    cli = genai.Client(api_key=clave)
+    cli = genai.Client(api_key=clave, http_options={"timeout": 300_000})
     cfg_kwargs = dict(
         response_modalities=["AUDIO"],
         speech_config=types.SpeechConfig(

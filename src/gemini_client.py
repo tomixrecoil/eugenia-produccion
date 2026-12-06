@@ -77,7 +77,9 @@ def parametros_gemini() -> dict:
 
 @lru_cache(maxsize=64)
 def get_client(api_key: str) -> genai.Client:
-    return genai.Client(api_key=api_key)
+    # Con tope (5 min, en ms): sin él, un pedido que Google no contesta espera para siempre. El
+    # 06/12 colgó la producción 5 h y no salió ningún reel. Todo genai.Client lo lleva.
+    return genai.Client(api_key=api_key, http_options={"timeout": 300_000})
 
 
 def keys() -> list[str]:

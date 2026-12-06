@@ -726,7 +726,7 @@ def _gemini(prompt: str, nicho: str = "") -> str | None:
             continue
         # El cliente va en una VARIABLE, no encadenado: creado como temporal se cierra
         # antes de que llegue la respuesta y tira "the client has been closed".
-        cli = genai.Client(api_key=k)
+        cli = genai.Client(api_key=k, http_options={"timeout": 300_000})
         for modelo in ("gemini-2.5-flash", "gemini-flash-latest", "gemini-3.6-flash"):
             hubo_intento = True
             try:
@@ -1181,7 +1181,7 @@ def _audio_con_voz(video: Path) -> bool:
             k = (os.getenv(n) or "").strip()
             if not k:
                 continue
-            cli = genai.Client(api_key=k)
+            cli = genai.Client(api_key=k, http_options={"timeout": 300_000})
             for modelo in ("gemini-2.5-flash", "gemini-flash-latest", "gemini-3.6-flash"):
                 try:
                     r = cli.models.generate_content(
