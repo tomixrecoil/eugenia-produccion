@@ -25,6 +25,7 @@ from __future__ import annotations
 import argparse
 import os
 import re
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -66,12 +67,20 @@ def _escuchar(mp4: Path, fuente: str) -> dict | None:
     """Gemini escucha 30 s de audio. None si no se pudo (sin cuota, respuesta ilegible):
     en ese caso el video queda SIN verificar, nunca se adivina."""
     rd.TEMA = TEMA_DE.get(fuente, "jardinería")
+    # Sin pista de audio es mudo seguro y no hay nada que escuchar. Antes fallaba al armar el audio
+    # y quedaba sin verificar para siempre: 3 de bonsái trababan la revisión de cada noche (06/12).
+    pistas = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries",
+                             "stream=codec_name", "-of", "csv=p=0", str(mp4)],
+                            capture_output=True, text=True, timeout=60)
+    if pistas.returncode == 0 and not pistas.stdout.strip():
+        return {"voz": False, "idioma": "sin audio", "que": "el video no tiene pista de audio"}
     try:
         r = rd.escuchar(mp4, rd._claves())
     except Exception as e:  # noqa: BLE001
         log.warning("No pude escuchar %s (%s).", mp4.name[:40], str(e)[:80])
         return None
     if r.get("idioma") in (None, "", "?"):
+        log.warning("Gemini no pudo decir qué se escucha en %s: queda sin verificar.", mp4.name[:40])
         return None
     return r
 
