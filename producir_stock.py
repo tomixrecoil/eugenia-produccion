@@ -33,6 +33,7 @@ import os
 import re
 import subprocess
 import sys
+import threading
 from itertools import zip_longest
 from pathlib import Path
 
@@ -904,6 +905,8 @@ def con_bloque_oferta(copy: str, nicho: str) -> str:
 
 
 _LATIDOS: dict = {}
+_SUBIENDO = threading.Lock()
+_REPITE = None
 
 
 def latido(nombre: str, **campos) -> None:
@@ -924,12 +927,38 @@ def latido(nombre: str, **campos) -> None:
         f.write_text(json.dumps(campos, ensure_ascii=False), encoding="utf-8")
         import r2io
         if r2io.en_nube():
-            import threading
-            t = threading.Thread(target=r2io.put_json, args=(f"torre/{nombre}.json", dict(campos)), daemon=True)
+            global _REPITE
+            if _REPITE is None:
+                _REPITE = threading.Thread(target=_repetir_latidos, daemon=True)
+                _REPITE.start()
+            t = threading.Thread(target=_subir_latido, args=(nombre,), daemon=True)
             t.start()
             t.join(5)
     except Exception:  # noqa: BLE001
         pass
+
+
+def _subir_latido(nombre: str) -> None:
+    """Sube SIEMPRE el último estado, de a uno: un aviso repetido nunca pisa a uno más nuevo."""
+    from datetime import datetime, timezone
+    import r2io
+    with _SUBIENDO:
+        r2io.put_json(f"torre/{nombre}.json",
+                      {**_LATIDOS[nombre], "ts": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")})
+
+
+def _repetir_latidos(cada: float = 60) -> None:
+    """06/12: un paso largo (voz, armado) no avisa hasta terminar y a los 3 min el agente de la
+    oficina figuraba libre. Mientras el proceso vive, repite el aviso; si muere, se corta solo."""
+    import time
+    while True:
+        time.sleep(cada)
+        for nombre, campos in list(_LATIDOS.items()):
+            if campos.get("corriendo"):
+                try:
+                    _subir_latido(nombre)
+                except Exception:  # noqa: BLE001 — telemetría: nunca frena la producción
+                    pass
 
 
 LOCK = ROOT / "state" / ".produciendo_stock"
