@@ -50,7 +50,13 @@ def analyze_video(
             client.files.delete(name=myfile.name)
         except Exception:
             pass
-        return (response.text or "").strip()
+        texto = (response.text or "").strip()
+        if not texto:
+            # 06/12: 12 de los 13 fallos de fuente de 10 corridas fueron esto y no quedaba el motivo.
+            c = (getattr(response, "candidates", None) or [None])[0]
+            log.warning("Gemini devolvió vacío con %s: finish_reason=%s, prompt_feedback=%s", model,
+                        getattr(c, "finish_reason", None), getattr(response, "prompt_feedback", None))
+        return texto
 
     # Rota de key (key1 -> key2 -> ...) si la actual agota su cuota diaria.
     text = gemini_client.run(call)
