@@ -153,3 +153,54 @@ def bajar_nichos(carpeta: Path) -> list[str]:
             f.write_bytes(b)
             bajados.append(f.stem)
     return bajados
+
+
+def bajar_ajustes(raiz: Path) -> list[str]:
+    """Lo que Tomix cambió desde el panel web (09/12/2026, "todo en la nube"): el mockup y el
+    logo de cada curso (state/assets/<curso>_<mockup|logo>, llegan como PNG, JPG o WEBP y acá
+    quedan en PNG), los prompts (state/prompts/<archivo>, tal cual) y la temperatura de Gemini
+    (state/parametros_ia.json). Pisan a la copia del repo. Solo se bajan archivos de cursos y
+    prompts que YA existen en el repo; lo que no está en R2 o no sirve, queda como vino.
+    Devuelve lo que pisó. Ver analisis/AGENT_TOWER.md."""
+    import io
+    if not en_nube():
+        return []
+    raiz, bajados = Path(raiz), []
+    for y in sorted((raiz / "niches").glob("*.yaml")):
+        for tipo in ("mockup", "logo"):
+            b = get_bytes(f"state/assets/{y.stem}_{tipo}")
+            if not b:
+                continue
+            try:
+                from PIL import Image
+                img = Image.open(io.BytesIO(b))
+                img.load()
+                (raiz / "assets").mkdir(exist_ok=True)
+                img.convert("RGBA").save(raiz / "assets" / f"{y.stem}_{tipo}.png", "PNG")
+            except Exception:  # noqa: BLE001 — una imagen rota no puede frenar la producción
+                continue
+            bajados.append(f"assets/{y.stem}_{tipo}.png")
+    for f in sorted((raiz / "prompts").glob("*")):
+        if f.suffix not in (".txt", ".md"):
+            continue
+        b = get_bytes(f"state/prompts/{f.name}")
+        try:
+            if not b or not b.decode("utf-8").strip():
+                continue
+        except UnicodeDecodeError:
+            continue
+        f.write_bytes(b)
+        bajados.append(f"prompts/{f.name}")
+    p = get_json("state/parametros_ia.json")
+    g = p.get("gemini") if isinstance(p, dict) else None
+    t = g.get("temperatura") if isinstance(g, dict) else None
+    if isinstance(t, (int, float)) and not isinstance(t, bool):
+        f = raiz / "parametros_ia.json"
+        try:
+            local = json.loads(f.read_text(encoding="utf-8"))
+        except Exception:  # noqa: BLE001
+            local = {}
+        local["gemini"] = g
+        f.write_text(json.dumps(local, indent=2, ensure_ascii=False), encoding="utf-8")
+        bajados.append("parametros_ia.json")
+    return bajados

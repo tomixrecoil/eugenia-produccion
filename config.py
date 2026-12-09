@@ -994,7 +994,52 @@ def normalizar_nombre_nicho(crudo: str) -> str:
     return n
 
 
-def read_niche_raw(name: str) -> dict:
+_NICHO_TRAIDO: dict[str, float] = {}
+
+
+def aplicar_nicho_nube(name: str, contenido: bytes) -> bool:
+    """Pisa niches/<name>.yaml con lo que vino de R2, si es un YAML de curso válido."""
+    try:
+        datos = yaml.safe_load(contenido.decode("utf-8"))
+    except Exception:  # noqa: BLE001
+        return False
+    if not isinstance(datos, dict) or datos.get("cta_link") is None:
+        return False
+    (NICHES_DIR / f"{name}.yaml").write_bytes(contenido)
+    return True
+
+
+def bajar_nicho_nube(name: str) -> bool:
+    """Manda la web, no la PC (Tomix, 09/12/2026): si el curso está en R2
+    (state/nichos/<name>.yaml, lo que guarda el panel web), esa versión pisa a la de esta PC
+    antes de mostrarla, guardarla o publicarla a Eugenia. Sin fechas ni fusión: la nube gana
+    siempre. Si R2 no contesta, queda la local. Se pregunta a lo sumo una vez por minuto."""
+    import subprocess
+    import tempfile
+    import time
+    if os.getenv("PUERTA_R2_URL") or not _RE_NOMBRE_NICHO.match(name or ""):
+        return False
+    if time.time() - _NICHO_TRAIDO.get(name, 0) < 60:
+        return False
+    _NICHO_TRAIDO[name] = time.time()
+    with tempfile.TemporaryDirectory() as d:
+        tmp = Path(d) / "nicho.yaml"
+        try:
+            p = subprocess.run(
+                ["npx", "wrangler", "r2", "object", "get", f"marketing-reels/state/nichos/{name}.yaml",
+                 "--file", str(tmp), "--remote"],
+                cwd=ROOT / "cloudflare-worker", capture_output=True, text=True, encoding="utf-8",
+                errors="replace", timeout=60, shell=True)
+        except Exception:  # noqa: BLE001 — sin red no se puede frenar la app
+            return False
+        if p.returncode != 0 or not tmp.is_file():
+            return False
+        return aplicar_nicho_nube(name, tmp.read_bytes())
+
+
+def read_niche_raw(name: str, traer: bool = True) -> dict:
+    if traer:
+        bajar_nicho_nube(name)
     path = NICHES_DIR / f"{name}.yaml"
     if not path.exists():
         raise FileNotFoundError(name)

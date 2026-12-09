@@ -28,6 +28,7 @@ sys.path.insert(0, str(ROOT))
 import r2io  # noqa: E402
 print(f"credenciales de la bóveda: {r2io.cargar_credenciales()}")   # antes que nada: los módulos de abajo leen las claves
 print(f"ajustes de nicho del panel: {r2io.bajar_nichos(ROOT / 'niches') or 'ninguno (uso la copia)'}")
+print(f"mockup, logo, prompts y parámetros del panel: {r2io.bajar_ajustes(ROOT) or 'ninguno (uso la copia)'}")
 
 import armar_stock  # noqa: E402
 import config  # noqa: E402
