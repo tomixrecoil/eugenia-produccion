@@ -1299,6 +1299,40 @@ def renderizar_reel(nicho: str, clave: str, mp4: Path, guion: str, niche,
     return final, usada
 
 
+def _fuentes_auto(nicho: str, cuantos: int) -> list:
+    """[(mp4, clase)] de una tanda AUTO: mudo y hablado alternados.
+
+    09/12 (Tomix: "primero habría que traducir"): en terrarios y plantas los creadores hablan
+    y explican, y ahí MUTEADO y TRADUCIR salen del MISMO lote (los hablados sin usar: un
+    hablado sale una sola vez). Como los mudos se elegían primero, se muteaba todo y no se
+    traducía nada (tanda del 09/12: 6 de 6 muteados con 49 hablados sin usar). En esos dos se
+    eligen primero los traducidos, los mudos son los mudos de verdad, y mutear queda solo para
+    completar la tanda si faltan. En hidroponía y bonsái sigue igual: empieza por un mudo."""
+    def mudos_de(modos, ya):
+        mudos = []
+        for modo in modos:
+            if len(mudos) < cuantos:
+                usados = ya | {f for f, _ in mudos}   # el mismo archivo no sale dos veces por tanda
+                n = cuantos - len(mudos)
+                nuevas = (elegir_reuso(nicho, n, modo) if modo in ("MUTEADO", "REPETIR")
+                          else elegir_fuentes(nicho, n, clase="ASMR"))
+                mudos += [(p, modo) for p in nuevas if p not in usados]
+        return mudos
+
+    if nicho in VARIAR_CREADORES:
+        hablados = [(p, "TRADUCIR") for p in elegir_fuentes(nicho, cuantos, clase="TRADUCIR")]
+        mudos = mudos_de(("ASMR", "REPETIR"), {f for f, _ in hablados})
+        fuentes = [x for par in zip_longest(hablados, mudos) for x in par if x][:cuantos]
+        if len(fuentes) < cuantos:
+            fuentes += mudos_de(("MUTEADO",), {f for f, _ in fuentes})[:cuantos - len(fuentes)]
+        return fuentes
+    mudos = mudos_de(("MUTEADO", "ASMR", "REPETIR"), set())
+    ya = {f for f, _ in mudos}
+    hablados = [(p, "TRADUCIR") for p in elegir_fuentes(nicho, cuantos, clase="TRADUCIR")
+                if p not in ya]
+    return [x for par in zip_longest(mudos, hablados) for x in par if x][:cuantos]
+
+
 def producir(nicho: str, cuantos: int = 3, clase: str = "AUTO") -> tuple[list, list]:
     """Devuelve (hechos, errores). Cada 'hecho' ya quedó subido al stock en R2."""
     from src import toggles
@@ -1342,18 +1376,7 @@ def _producir(nicho: str, cuantos: int = 3, clase: str = "AUTO") -> tuple[list, 
     # hablados sin audio (MUTEADO), mudos nuevos (ASMR) y mudos ya usados con guion nuevo
     # (REPETIR), todos con guion de Gemini y la fórmula. Antes (01/12) iban primero hablados.
     if clase == "AUTO":
-        mudos = []
-        for modo in ("MUTEADO", "ASMR", "REPETIR"):
-            if len(mudos) < cuantos:
-                ya = {f for f, _ in mudos}      # el mismo archivo no sale dos veces por tanda
-                n = cuantos - len(mudos)
-                nuevas = (elegir_reuso(nicho, n, modo) if modo in ("MUTEADO", "REPETIR")
-                          else elegir_fuentes(nicho, n, clase="ASMR"))
-                mudos += [(p, modo) for p in nuevas if p not in ya]
-        ya = {f for f, _ in mudos}
-        hablados = [(p, "TRADUCIR") for p in elegir_fuentes(nicho, cuantos, clase="TRADUCIR")
-                    if p not in ya]
-        fuentes = [x for par in zip_longest(mudos, hablados) for x in par if x][:cuantos]
+        fuentes = _fuentes_auto(nicho, cuantos)
     else:
         fuentes = [(p, clase) for p in elegir_fuentes(nicho, cuantos, clase=clase)]
     if not fuentes:
