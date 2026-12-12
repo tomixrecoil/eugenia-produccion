@@ -1,0 +1,7 @@
+{
+  "name": "eugenia-panel",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test" },
+  "dependencies": { "yaml": "^2.8.0" }
+}

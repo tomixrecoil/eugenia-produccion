@@ -1,0 +1,21 @@
+{
+  // Panel web de Eugenia (ver analisis/PANEL_WEB.md). NO es el Worker de producción:
+  // ese es cloudflare-worker/ (marketing-ig-scheduler) y este solo lo consulta.
+  "name": "eugenia-panel",
+  "main": "src/index.js",
+  "compatibility_date": "2026-06-01",
+  // La interfaz (copiada de templates/dashboard.html por armar_panel_web.py). El Worker
+  // corre PRIMERO en todo pedido: sin sesión no se entrega ni el HTML.
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true },
+  "r2_buckets": [
+    { "binding": "REELS", "bucket_name": "marketing-reels" }
+  ],
+  "services": [
+    { "binding": "PROD", "service": "marketing-ig-scheduler" }
+  ],
+  "vars": {
+    "META_GRAPH_VERSION": "v21.0",
+    "EMBUDO_TZ": "America/Argentina/Buenos_Aires"
+  },
+  "observability": { "enabled": true }
+}
