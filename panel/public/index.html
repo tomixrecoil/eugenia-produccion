@@ -303,6 +303,15 @@
   .console{background:var(--field);color:#d6ccff}
   .emb-hero{color:var(--txt);font-family:var(--titulos)}
   .emb-empty{background:var(--panel)}
+  /* --- 📊 Uso de la IA (Modelos, 13/12) --- */
+  .uso-tabla{width:100%;border-collapse:collapse;font-size:13.5px;margin:4px 0 14px}
+  .uso-tabla th{text-align:left;font-weight:600;font-size:12px;color:var(--mut);padding:6px 8px;border-bottom:1px solid var(--line)}
+  .uso-tabla td{padding:7px 8px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+  .uso-tabla td.num,.uso-tabla th.num{text-align:right}
+  .uso-tabla .sd{color:var(--dim)}
+  .uso-tabla .poco{color:var(--err);font-weight:600}
+  .uso-scroll{overflow-x:auto}
+  .uso-pie{font-size:12.5px;color:var(--dim)}
 
   @media(max-width:1100px){
     header{flex-wrap:wrap}
@@ -728,16 +737,23 @@ document.addEventListener('DOMContentLoaded', () => {
     </div>
     <div id="pmEstado" class="hint"></div>
   </div>
+  <!-- Tablero de uso (13/12): lo lee /api/ia-uso del panel web (wa/conversaciones.json,
+       wa/ia_actividad.json y wa/para_tomix.json de R2). En la app de la PC no hay esa ruta. -->
+  <div class="card" id="iaUsoCard">
+    <h2 style="display:flex;align-items:center">📊 Uso de la IA en WhatsApp <button id="iaUsoRefresh" class="ghost" style="margin-left:auto;font-size:12.5px;padding:5px 11px">↻ Refrescar</button></h2>
+    <p class="sub">Quién contestó cada mensaje, cuánto gastó cada cuenta de Groq y cuánto cupo le queda. Sale de lo que anota Eugenia en cada respuesta.</p>
+    <div id="iaUsoBox"><span class="muted">Cargando…</span></div>
+  </div>
   <!-- Reglas (02/11/2026): antes era una pestaña aparte; ahora es un desplegable de
        Modelos, justo debajo de los parámetros. Arranca cerrado y se carga recién al
        abrirlo. -->
   <details class="acordeon" id="rgAcordeon">
     <summary>🚦 Reglas — todo lo que toca una respuesta de WhatsApp</summary>
     <div class="acordeon-cuerpo">
-      <p class="sub">Antes de que el modelo conteste, se le inyectan <b>10 hechos</b> (precio de
-        su país, hora, si ya es alumno...). Después de que contesta, <b>13 correcciones</b>
-        revisan lo que escribió (link, precio, saludo). Cada una se puede <b>pausar</b> y, las
-        primeras 10, también <b>editar</b> — por producto. Las 13 de después arrancan
+      <p class="sub">Antes de que el modelo conteste, se le dan <b>hechos</b> (precio de
+        su país, hora, si ya es alumno...). Después de que contesta, hay <b>correcciones</b>
+        que revisan lo que escribió (link, precio, saludo). Cada una se puede <b>pausar</b> y
+        los hechos también se pueden <b>editar</b> — por producto. Las correcciones arrancan
         <b>pausadas</b>: son las que se venían chocando entre sí.</p>
       <div class="fila" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px">
         <span style="display:none">
@@ -1216,7 +1232,7 @@ document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
   if(t.dataset.tab==='produccion'){ loadGenerados(); loadCalendario(); loadTogglesProdEnc(); }
   if(t.dataset.tab==='subidos'){ loadSubidos(true); }
   if(t.dataset.tab==='avanzado'){ cargarAcc(); loadWaStatus(); }
-  if(t.dataset.tab==='prompts'){ loadPromptsNicho(); loadIaActividad(); loadParametrosIa(); }
+  if(t.dataset.tab==='prompts'){ loadPromptsNicho(); loadIaActividad(); loadParametrosIa(); loadIaUso(); }
 });
 
 // ---- Videos ya subidos: cada uno con su video, copy, guion, descripción y etiquetas ----------------
@@ -1354,11 +1370,11 @@ async function verificarCuotasIA(){
 // ya impactó o sigue solo en la pantalla.
 // Orden = el pipeline real, paso a paso: primero todo lo que mira/dobla el VIDEO
 // (Gemini: análisis -> guion de voz -> copy), después todo lo que conversa con el
-// LEAD por WhatsApp (Groq: producto -> aperturas -> cierres -> venta -> transferencia).
+// LEAD por WhatsApp (Groq: producto -> cierres -> venta -> transferencia).
 let PN_DATA = null, PN_ORDEN = ['analisis','voz_comun','voz_describe',
   'voz_traducir','estructuras','copy',
-  'producto','incluye_ar','apertura_ar','cierres','venta',
-  'prefill_ar','cta_transfer_ar','transferencia_ar_alias','transferencia_ar_monto',
+  'producto','incluye_ar','cierres','venta',
+  'cta_transfer_ar','transferencia_ar_alias','transferencia_ar_monto',
   'transferencia_ar_cbu','transferencia_ar_banco'];
 
 // Etiqueta de color por tarjeta (29/08, pasada a motor real el 11/09): solo visual, NO
@@ -1369,8 +1385,8 @@ let PN_DATA = null, PN_ORDEN = ['analisis','voz_comun','voz_describe',
 const PN_ETAPA = {
   analisis: 'gemini', copy: 'gemini', voz_comun: 'gemini', voz_describe: 'gemini',
   voz_traducir: 'gemini', estructuras: 'gemini',
-  producto: 'groq', incluye_ar: 'groq', apertura_ar: 'groq', cierres: 'groq', venta: 'groq',
-  prefill_ar: 'groq', cta_transfer_ar: 'groq',
+  producto: 'groq', incluye_ar: 'groq', cierres: 'groq', venta: 'groq',
+  cta_transfer_ar: 'groq',
   transferencia_ar_alias: 'groq', transferencia_ar_monto: 'groq',
   transferencia_ar_cbu: 'groq', transferencia_ar_banco: 'groq',
 };
@@ -1493,16 +1509,17 @@ document.addEventListener('click', async e=>{
 });
 
 // ---- Pestaña Reglas (29/08) ----
-// Mismo orden en que corren de verdad en el Worker: las primeras 10 antes de que el
-// modelo conteste, las últimas 13 después, corrigiendo lo que escribió.
+// Mismo orden en que corren de verdad en el Worker: primero los hechos que se le dan al
+// modelo, después las correcciones sobre lo que escribió. (13/12) Solo las que el Worker
+// todavía lee: se sacaron la 7 (vino de un anuncio) y la 19 (vino de la página), y se suma
+// la 20 (recontacto), que se leía pero no se mostraba.
 let RG_DATA = null, RG_ORDEN = [
   'ctx_precio_pais','ctx_medios_pago','ctx_ficha_lead','ctx_hora_saludo',
   'ctx_precio_absoluto','ctx_anulacion_producto',
-  'ctx_vino_anuncio','ctx_ya_alumna','ctx_situacion_objeciones',
+  'ctx_ya_alumna','ctx_situacion_objeciones',
   'post_sacar_link_1','post_forzar_precio','post_completar_bloque_transfer',
-  'post_forzar_saludo','post_sacar_despedida','post_asegurar_link_cierre',
-  'post_sin_link_temprano','post_link_si_lo_pide','post_anuncio_turno2',
-  'post_un_solo_link','post_separar_cta_transfer','post_sacar_link_2','post_formato_final',
+  'post_forzar_saludo','post_link_si_lo_pide',
+  'post_separar_cta_transfer','post_formato_final','seg_recontacto_24h',
 ];
 
 function rgCard(k, r){
@@ -2208,6 +2225,76 @@ async function loadIaActividad(){
 document.addEventListener('DOMContentLoaded',()=>{
   clearInterval(IA_TIMER);
   IA_TIMER=setInterval(()=>{ if($('#view-prompts').classList.contains('active')) loadIaActividad(); }, 5000);
+});
+
+// ---- 📊 Uso de la IA en WhatsApp (13/12) ----
+// Todo sale de /api/ia-uso (panel web). Lo que Eugenia no anotó se muestra "sin dato".
+function usoHace(ms){
+  if(!ms) return '';
+  const min = Math.round((Date.now()-ms)/60000);
+  if(min < 1) return 'recién';
+  if(min < 60) return 'hace '+min+' min';
+  const h = Math.round(min/60);
+  return h < 48 ? 'hace '+h+' h' : 'hace '+Math.round(h/24)+' días';
+}
+function usoN(v){ return v==null ? '<span class="sd">sin dato</span>' : Number(v).toLocaleString('es-AR'); }
+function usoPintar(d){
+  const SD = '<span class="sd">sin dato</span>';
+  const alertas = (d.alertas||[]).map(a=>`<div class="item rojo">⚠️ ${embEsc(a)}</div>`).join('');
+  const motores = [...new Set([...Object.keys(d.hoy.motores||{}), ...Object.keys(d.h24.motores||{})])]
+    .sort((a,b)=>((d.h24.motores[b]||0)-(d.h24.motores[a]||0)));
+  const filaMotor = m => `<tr><td>${embEsc(m)}</td><td class="num">${d.hoy.motores[m]||0}</td><td class="num">${d.h24.motores[m]||0}</td></tr>`;
+  const tablaMotores = `<div class="uso-scroll"><table class="uso-tabla">
+    <tr><th>Quién contestó</th><th class="num">Hoy</th><th class="num">Últimas 24 h</th></tr>
+    <tr><td><b>Respuestas de la IA</b></td><td class="num"><b>${d.hoy.respuestas_ia}</b></td><td class="num"><b>${d.h24.respuestas_ia}</b></td></tr>
+    ${motores.map(filaMotor).join('') || '<tr><td colspan="3" class="sd">Sin mensajes en este período.</td></tr>'}
+  </table></div>`;
+  const celdas = v => v ? `<td class="num">${v.respuestas}</td><td class="num">${usoN(v.total)}</td><td class="num">${v.pct_cache==null?SD:v.pct_cache+'%'}</td>`
+                        : `<td class="num">0</td><td class="num">${SD}</td><td class="num">${SD}</td>`;
+  const filaCuenta = c => {
+    const u = c.ultimo, pd = u && u.quedan_pedidos_dia;
+    const pedidos = u && pd!=null ? `<span class="${pd<100?'poco':''}">${Number(pd).toLocaleString('es-AR')}</span>` : SD;
+    return `<tr><td>Cuenta ${c.cuenta}${c.cargada?'':' <span class="sd">(no figura en Credenciales)</span>'}</td>
+      ${celdas(c.hoy)}${celdas(c.h24)}
+      <td class="num">${pedidos}</td><td class="num">${u?usoN(u.quedan_tokens_min):SD}</td>
+      <td class="uso-pie">${u?usoHace(u.ts):''}</td></tr>`;
+  };
+  const tablaCuentas = (d.cuentas||[]).length ? `<div class="uso-scroll"><table class="uso-tabla">
+    <tr><th>Groq</th><th class="num">Resp. hoy</th><th class="num">Tokens hoy</th><th class="num">De caché hoy</th>
+      <th class="num">Resp. 24 h</th><th class="num">Tokens 24 h</th><th class="num">De caché 24 h</th>
+      <th class="num">Pedidos que le quedan hoy</th><th class="num">Tokens que le quedan este minuto</th><th>Último dato</th></tr>
+    ${d.cuentas.map(filaCuenta).join('')}
+  </table></div>` : '<p class="sub">No hay cuentas de Groq con datos ni cargadas en Credenciales.</p>';
+  const tono = Object.entries(d.h24.tono||{}).map(([k,v])=>embEsc(k)+': '+v).join(' · ') || 'sin dato';
+  const g = d.guardia_ultima;
+  const frenos = `<p class="sub" style="margin:0 0 6px"><b>Frenos (últimas 24 h):</b> guardia ${d.h24.frenos_guardia}`
+    + (g ? ` (la última ${usoHace(g.ts)}${g.motivo?': '+embEsc(g.motivo):''})` : '')
+    + ` · por el tono ${d.h24.frenos_tono}. <b>Tono de los mensajes:</b> ${tono}.</p>`;
+  const sinUso = d.h24.groq_sin_uso ? `<p class="uso-pie">${d.h24.groq_sin_uso} respuesta(s) de Groq en 24 h sin dato de tokens ni de cuenta.</p>` : '';
+  const cob = d.cobertura||{};
+  const pie = `<p class="uso-pie">Se cuentan las últimas ${cob.guardadas||0} entradas guardadas`
+    + (cob.desde ? ` (desde ${new Date(cob.desde).toLocaleString('es-AR',{hour12:false})})` : '')
+    + (cob.parcial_24h ? '. ⚠️ No alcanzan a cubrir 24 h: el número de 24 h es menor que el real.' : '.')
+    + ' «De caché» = parte de la entrada que Groq no cuenta para el cupo.</p>';
+  $('#iaUsoBox').innerHTML = (alertas ? `<div class="hoy-salud" style="margin:0 0 12px">${alertas}</div>` : '')
+    + tablaMotores + tablaCuentas + frenos + sinUso + pie;
+}
+async function loadIaUso(){
+  const box = $('#iaUsoBox');
+  if(!box) return;
+  try{
+    const d = await api('/api/ia-uso');
+    if(!d || d.error || !d.hoy) throw new Error((d&&d.error)||'respuesta vacía');
+    usoPintar(d);
+  }catch(e){
+    box.innerHTML = window.EUGENIA_WEB
+      ? '<div class="emb-empty err"><span class="ico">⚠️</span><span>No pude leer el uso: '+embEsc(e.message)+'</span></div>'
+      : '<p class="sub">Este cuadro se ve en el panel web (eugenia-panel), no en la app de la PC.</p>';
+  }
+}
+document.addEventListener('DOMContentLoaded',()=>{
+  const b=$('#iaUsoRefresh');
+  if(b) b.onclick=()=>{ $('#iaUsoBox').innerHTML='<span class="muted">Cargando…</span>'; loadIaUso(); };
 });
 
 // ---- Parámetros de modelo editables (temperatura, modelos, max_tokens) ----

@@ -41,10 +41,10 @@ export const REGLAS_NICHO = {
   ]
  },
  "ctx_precio_absoluto": {
-  "titulo": "5 · Precio — regla absoluta",
+  "titulo": "5 · Precio — refuerzo (vacío por defecto)",
   "categoria": "contexto",
   "activa_def": true,
-  "ayuda": "Precio forzado por país para CUALQUIER lead (no solo el funnel AR). OJO: se solapa parcialmente con la regla 1 — las dos tocan precio por dos caminos de datos distintos.",
+  "ayuda": "Por defecto no agrega nada: el precio lo da la regla 1, con la tabla de su curso (13/12). Solo dice algo si le escribís un texto propio acá.",
   "placeholders": [
    "DEFAULT",
    "PAIS",
@@ -52,10 +52,10 @@ export const REGLAS_NICHO = {
   ]
  },
  "ctx_anulacion_producto": {
-  "titulo": "6 · Anulación de producto equivocado",
+  "titulo": "6 · Red mínima: curso de esta persona",
   "categoria": "contexto",
   "activa_def": true,
-  "ayuda": "Cuando el nicho NO tiene prompt de venta propio en R2: le prohíbe hablar de hidroponía si el lead preguntó por otro producto. Es un parche hasta que cada nicho tenga su prompt propio.",
+  "ayuda": "Red de seguridad: solo sale si el guion de ventas de su curso no se pudo leer. Le dice al modelo cuál es el curso de esta persona, su precio y su enlace. Con el guion cargado no agrega nada.",
   "placeholders": [
    "DEFAULT",
    "PRODUCTO",
@@ -63,16 +63,6 @@ export const REGLAS_NICHO = {
    "TEMA",
    "PRECIO",
    "LINK"
-  ]
- },
- "ctx_vino_anuncio": {
-  "titulo": "7 · Vino de un anuncio — no repitas el saludo",
-  "categoria": "contexto",
-  "activa_def": true,
-  "ayuda": "El anuncio de WhatsApp ya saludó: le dice al modelo que no vuelva a saludar ni se presente en el primer mensaje.",
-  "placeholders": [
-   "DEFAULT",
-   "TEMA"
   ]
  },
  "ctx_ya_alumna": {
@@ -89,7 +79,7 @@ export const REGLAS_NICHO = {
   "titulo": "9 · Situación / objeciones",
   "categoria": "contexto",
   "activa_def": true,
-  "ayuda": "Agrupa 6 detectores (prometió pagar después, objeción de espacio, dice que ya compró, \"no\" blando, precio caro, curso de hongos discontinuado). Un solo interruptor para los 6: si escribís texto propio, reemplaza a CUALQUIERA de los 6 (no hay una plantilla por cada uno).",
+  "ayuda": "Agrupa 4 situaciones, dichas como información y sin apuro ni descuentos: dijo cuándo paga, dice que ya compró, \"lo pienso\" y \"está caro\" (con el curso de la persona). Un solo interruptor para las 4: si escribís texto propio, reemplaza a CUALQUIERA de las 4 (no hay una plantilla por cada una).",
   "placeholders": [
    "DEFAULT"
   ]
@@ -141,13 +131,6 @@ export const REGLAS_NICHO = {
   "categoria": "post",
   "activa_def": false,
   "ayuda": "Reordena el link al final del mensaje con el thumbnail/CTA (enlaceAlFinal + enlaceConCta + conPrecio). Si está pausada, el mensaje sale tal cual lo dejaron las reglas anteriores, sin reformatear.",
-  "placeholders": []
- },
- "post_checkout_si_vio_pagina": {
-  "titulo": "19 · Vino de la página → checkout",
-  "categoria": "post",
-  "activa_def": true,
-  "ayuda": "Si la persona escribió con el botón de WhatsApp de la página (\"estuve viendo la página del curso…\"), ya la leyó: sus links salen como el CHECKOUT de ese curso, no la página otra vez. Apagada: siempre la página (29/11).",
   "placeholders": []
  },
  "seg_recontacto_24h": {
@@ -390,17 +373,12 @@ export const PROMPTS_NICHO = {
  "producto": {
   "archivo": "{n}_producto.md",
   "titulo": "7 · Información del producto",
-  "ayuda": "TODO lo que la IA sabe del producto — módulos, testimonios, FAQ, garantía, instructor, precio, checkout. Es material de REFERENCIA para que conteste bien cualquier pregunta: el prompt de ventas lo pide con {{QUE_INCLUYE}} en vez de tenerlo escrito adentro. NO se manda tal cual a nadie por WhatsApp (es demasiado largo y tiene el link de checkout adentro) — para el mensaje fijo corto que sí se manda, ver el prompt de abajo."
+  "ayuda": "TODO lo que la IA sabe del producto — módulos, testimonios, FAQ, garantía, instructor, precio, checkout. Es material de REFERENCIA para que conteste bien cualquier pregunta: el prompt de ventas lo pide con {{QUE_INCLUYE}} en vez de tenerlo escrito adentro. NO se manda tal cual a nadie por WhatsApp (es demasiado largo y tiene el link de checkout adentro)."
  },
  "incluye_ar": {
   "archivo": "{n}_incluye_ar.txt",
-  "titulo": "8 · Qué incluye — mensaje corto (WhatsApp Argentina)",
-  "ayuda": "Versión CORTA, formateada para WhatsApp, del prompt de arriba. Mensaje FIJO — no pasa por la IA — que recibe un lead de Argentina apenas CONTESTA el mensaje de apertura de abajo (31/08: cambió el orden, antes era el primero). Sin CTA ni enlace: eso va en el prompt de venta transferencia, más abajo."
- },
- "apertura_ar": {
-  "archivo": "{n}_apertura_ar.txt",
-  "titulo": "9 · Mensaje de apertura (WhatsApp Argentina)",
-  "ayuda": "Mensaje FIJO — no pasa por la IA — que se manda PRIMERO, apenas el lead entra por el funnel de Argentina (31/08: cambió el orden). \"Qué incluye\" de arriba ya NO va pegado a este: se manda recién cuando el lead CONTESTA esta apertura, y esa respuesta la maneja la IA. Opcional: si queda vacío, no se fuerza nada y la IA contesta como siempre."
+  "titulo": "8 · Qué incluye — resumen corto (solo para el modo creador)",
+  "ayuda": "Solo para el modo creador: lo usa Eugenia cuando Tomix le pide un resumen de los cursos. Desde el 13/12 ya no se le manda a ningún cliente (antes salía fijo a los argentinos)."
  },
  "cierres": {
   "archivo": "{n}_cierres.md",
@@ -412,15 +390,10 @@ export const PROMPTS_NICHO = {
   "titulo": "11 · Prompt de ventas",
   "ayuda": "El sistema completo con el que Eugenia le contesta a los leads de este producto por WhatsApp."
  },
- "prefill_ar": {
-  "archivo": "{n}_prefill_ar.txt",
-  "titulo": "12 · Texto prellenado del anuncio (WhatsApp Argentina)",
-  "ayuda": "El texto EXACTO que trae el botón del anuncio de WhatsApp de este producto (tal como lo copiaste de Meta). Si el mensaje del lead lo contiene, dispara la plantilla de abajo — aunque Meta no haya mandado el aviso de \"vino del anuncio\" (pasa con gente que ya te había escrito antes: Meta solo avisa la primera vez)."
- },
  "cta_transfer_ar": {
   "archivo": "{n}_cta_transfer_ar.txt",
   "titulo": "13 · Promoción por transferencia (WhatsApp Argentina)",
-  "ayuda": "Mensaje FIJO que se manda después de que el lead ya vio el de arriba, cuando la charla llega al momento de precio o cierre. Placeholders disponibles: {{MONTO}}, {{ALIAS}}, {{CBU}}, {{BANCO}} (se completan con los 4 campos de abajo)."
+  "ayuda": "Mensaje FIJO, aparte, que se le manda una sola vez a un número de Argentina justo después de una respuesta de Eugenia que ya dio precio, cierre o enlace. Placeholders disponibles: {{MONTO}}, {{ALIAS}}, {{CBU}}, {{BANCO}} (se completan con los 4 campos de abajo)."
  },
  "transferencia_ar_alias": {
   "archivo": "{n}_transferencia_ar_alias.txt",

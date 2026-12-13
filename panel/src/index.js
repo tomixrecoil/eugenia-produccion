@@ -366,6 +366,11 @@ async function api(req, env, url, ctx) {
     try { groq = ((await prod(env, "/ia-actividad")) || {}).items || []; } catch { ok = false; }
     return json({ gemini: [], groq, groq_ok: ok });
   }
+  // Tablero de uso de la IA en WhatsApp (13/12 (4)): quién contestó, tokens y cupo por cuenta de
+  // Groq, frenos de la guardia y del tono. Lee R2 directo (3 archivos); guardado 1 min.
+  if (p === "/api/ia-uso") {
+    return json((await cacheadoAlToque(env, ctx, "ia_uso", 60, () => iaUso(env))) || { error: "no pude leer el uso" });
+  }
 
   if ((m = p.match(/^\/api\/reglas-nicho\/([^/]+)$/))) {
     return post ? reglasSet(env, decodeURIComponent(m[1]), body) : reglasGet(env, decodeURIComponent(m[1]));
@@ -1654,6 +1659,145 @@ async function reglasSet(env, nicho, body) {
   }
   await escribirJson(env, key, out);
   return json({ ok: true, guardadas: Object.keys(out).length, publicado: true });
+}
+
+// ---------------------------------------------------------------- uso de la IA (13/12 (4))
+// Lo que anota el Worker de producción (cloudflare-worker/src/index.js, solo lectura):
+//  - wa/conversaciones.json (últimas 200): { de, via, modelo, ts (segundos), respuesta, uso?, tono? }
+//    via = groq | workers-ai | gemini | openai | fallback | sin-motor | tono:baja | tono:enojo | otros fijos.
+//    uso = { motor, modelo, cuenta, entrada, cache, salida, razonamiento, total, quedan_tokens_min,
+//            quedan_pedidos_dia } (solo Groq, desde 13/12 (2)).
+//  - wa/ia_actividad.json (últimas 80 llamadas a Groq/OpenAI, ts en ms, mismo `uso`): solo para el
+//    último cupo conocido de cada cuenta.
+//  - wa/para_tomix.json: los avisos "🤖 Eugenia dejó de contestar" de la guardia.
+// Nada se inventa: lo que no está anotado sale como null y el panel dice "sin dato".
+
+const USO_MOTOR = { "workers-ai": "Workers AI", gemini: "Gemini", openai: "OpenAI" };
+const AVISO_GUARDIA = "Eugenia dejó de contestar en este chat";
+const PEDIDOS_POCOS = 100;
+
+function usoMs(ts) {
+  const n = Number(ts);
+  if (!Number.isFinite(n) || n <= 0) return null;
+  return n > 1e12 ? n : n * 1000;
+}
+function usoNum(v) {
+  if (v === null || v === undefined || v === "") return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+
+function usoEtiqueta(c) {
+  const via = String((c && c.via) || "");
+  if (via === "groq") {
+    const m = String(c.modelo || "").replace(/^groq:/, "").replace(/^[^/]+\//, "");
+    return { grupo: "groq", nombre: "Groq · " + (m || "modelo sin dato") };
+  }
+  if (USO_MOTOR[via]) return { grupo: "otro", nombre: USO_MOTOR[via] };
+  if (via === "sin-motor") return { grupo: "ninguno", nombre: "Ninguno: quedó sin respuesta" };
+  if (via === "fallback") return { grupo: "ninguno", nombre: "Ninguno: texto de respaldo" };
+  if (via.startsWith("tono:")) return { grupo: "tono", nombre: "Frenada por el tono (" + via.slice(5) + ")" };
+  if (!via) return { grupo: "fijo", nombre: "Sin dato de quién contestó" };
+  return { grupo: "fijo", nombre: "Texto fijo o a mano (" + via + ")" };
+}
+
+function usoVentana(convs, avisos) {
+  const r = { mensajes: convs.length, respuestas_ia: 0, motores: {}, otro_motor: 0, ninguno: 0,
+              groq_sin_uso: 0, cuentas: {}, tono: {}, frenos_tono: 0, frenos_guardia: avisos.length };
+  for (const c of convs) {
+    const e = usoEtiqueta(c);
+    r.motores[e.nombre] = (r.motores[e.nombre] || 0) + 1;
+    if (e.grupo === "groq" || e.grupo === "otro") r.respuestas_ia++;
+    if (e.grupo === "otro") r.otro_motor++;
+    if (e.grupo === "ninguno") r.ninguno++;
+    if (e.grupo === "tono") r.frenos_tono++;
+    if (c && Object.prototype.hasOwnProperty.call(c, "tono")) {
+      const t = c.tono || "sin clasificar";
+      r.tono[t] = (r.tono[t] || 0) + 1;
+    }
+    if (e.grupo !== "groq") continue;
+    const u = c.uso;
+    if (!u || u.cuenta == null) { r.groq_sin_uso++; continue; }
+    const a = r.cuentas[u.cuenta] || (r.cuentas[u.cuenta] = { respuestas: 0, entrada: 0, cache: 0, salida: 0, total: 0, con_tokens: 0 });
+    a.respuestas++;
+    const tot = usoNum(u.total);
+    if (tot != null) {
+      a.con_tokens++;
+      a.total += tot;
+      a.entrada += usoNum(u.entrada) || 0;
+      a.cache += usoNum(u.cache) || 0;
+      a.salida += usoNum(u.salida) || 0;
+    }
+  }
+  for (const a of Object.values(r.cuentas)) {
+    a.pct_cache = a.con_tokens && a.entrada > 0 ? Math.round((a.cache / a.entrada) * 100) : null;
+    if (!a.con_tokens) a.total = a.entrada = a.cache = a.salida = null;
+  }
+  return r;
+}
+
+/* Pura (se prueba sin R2). `dia(ms)` = el día "AAAA-MM-DD" en la hora de Argentina. */
+export function resumirUsoIa({ convs = [], actividad = [], avisos = [], cuentas = [], ahora = Date.now(), dia }) {
+  convs = Array.isArray(convs) ? convs : [];
+  actividad = Array.isArray(actividad) ? actividad : [];
+  avisos = Array.isArray(avisos) ? avisos : [];
+  const hoy = dia(ahora), desde24 = ahora - 24 * 3600e3;
+  const conMs = convs.map((c) => ({ c, ms: usoMs(c && c.ts) })).filter((x) => x.ms != null);
+  const guardia = avisos.map((a) => ({ a, ms: usoMs(a && a.ts) }))
+    .filter((x) => x.ms != null && String((x.a && x.a.motivo) || "").includes(AVISO_GUARDIA));
+  const filtro = (lista, f) => lista.filter((x) => f(x.ms));
+  const esHoy = (ms) => dia(ms) === hoy, es24 = (ms) => ms >= desde24 && ms <= ahora + 60e3;
+  const ventana = (f) => usoVentana(filtro(conMs, f).map((x) => x.c), filtro(guardia, f).map((x) => x.a));
+
+  // Último cupo conocido de cada cuenta (lo más nuevo entre las dos fuentes).
+  const ultimo = {};
+  const anotar = (u, ms) => {
+    if (!u || u.cuenta == null || ms == null) return;
+    const pd = usoNum(u.quedan_pedidos_dia), tm = usoNum(u.quedan_tokens_min);
+    if (pd == null && tm == null) return;
+    const prev = ultimo[u.cuenta];
+    if (!prev || ms > prev.ts) ultimo[u.cuenta] = { ts: ms, quedan_pedidos_dia: pd, quedan_tokens_min: tm, modelo: u.modelo || null };
+  };
+  for (const x of conMs) anotar(x.c.uso, x.ms);
+  for (const it of actividad) anotar(it && it.uso, usoMs(it && it.ts));
+
+  const h = ventana(esHoy), d24 = ventana(es24);
+  const nums = new Set([...cuentas.map(String), ...Object.keys(ultimo), ...Object.keys(h.cuentas), ...Object.keys(d24.cuentas)]);
+  const lista = [...nums].map(Number).filter((n) => Number.isFinite(n)).sort((a, b) => a - b).map((n) => ({
+    cuenta: n, cargada: cuentas.includes(n),
+    hoy: h.cuentas[n] || null, h24: d24.cuentas[n] || null, ultimo: ultimo[n] || null }));
+
+  const alertas = [];
+  for (const c of lista) {
+    const pd = c.ultimo && c.ultimo.quedan_pedidos_dia;
+    // Solo si el dato es de las últimas 24 h: el cupo del día se renueva y uno viejo ya no dice nada.
+    if (pd != null && pd < PEDIDOS_POCOS && c.ultimo.ts >= desde24) {
+      alertas.push(`A la cuenta ${c.cuenta} de Groq le quedan ${pd} pedidos en el día.`);
+    }
+  }
+  if (d24.otro_motor) alertas.push(`En las últimas 24 h, ${d24.otro_motor} respuesta${d24.otro_motor === 1 ? "" : "s"} salió de otro motor que no es Groq (Workers AI, Gemini u OpenAI).`);
+  if (d24.ninguno) alertas.push(`En las últimas 24 h, ${d24.ninguno} mensaje${d24.ninguno === 1 ? "" : "s"} no tuvo respuesta de ninguna IA.`);
+
+  const masVieja = conMs.length ? Math.min(...conMs.map((x) => x.ms)) : null;
+  const ultGuardia = guardia.length ? guardia.reduce((a, b) => (b.ms > a.ms ? b : a)) : null;
+  return {
+    ts: ahora, hoy: h, h24: d24, cuentas: lista, alertas,
+    guardia_ultima: ultGuardia ? { ts: ultGuardia.ms,
+      motivo: String(ultGuardia.a.motivo).split(AVISO_GUARDIA + ": ")[1]?.split(". Vuelve")[0] || null } : null,
+    // Se guardan las últimas 200 charlas: si la más vieja es de hace menos de 24 h, la cuenta es parcial.
+    cobertura: { guardadas: convs.length, desde: masVieja, parcial_24h: masVieja != null && convs.length >= 200 && masVieja > desde24 },
+  };
+}
+
+async function iaUso(env) {
+  const [convs, actividad, avisos, bov] = await Promise.all([
+    leerJson(env, "wa/conversaciones.json", []), leerJson(env, "wa/ia_actividad.json", []),
+    leerJson(env, "wa/para_tomix.json", []), leerBoveda(env).catch(() => ({}))]);
+  // Cuentas de Groq cargadas en la bóveda: GROQ_API_KEY = 1, GROQ_API_KEY_2 = 2... (como cuentasGroq del Worker).
+  const cuentas = Object.entries(bov || {}).filter(([, v]) => String(v || "").trim())
+    .map(([k]) => (k === "GROQ_API_KEY" ? 1 : Number((k.match(/^GROQ_API_KEY_(\d+)$/) || [])[1])))
+    .filter((n) => n >= 1 && n <= 20).sort((a, b) => a - b);
+  return resumirUsoIa({ convs, actividad, avisos, cuentas, ahora: Date.now(), dia: (ms) => diaTz(env, new Date(ms)) });
 }
 
 // ---------------------------------------------------------------- reporte
