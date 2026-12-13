@@ -85,6 +85,7 @@ jobs:
           echo "LLAVE_CIFRADA=$(base64 -w0 k.enc)"
           echo "DATOS_CIFRADOS_INICIO"; base64 -w0 d.enc | fold -w 4000; echo; echo "DATOS_CIFRADOS_FIN"
           rm -rf d d.tgz k.bin
+      - name: Subir los prompts de venta (con respaldo del anterior)
         if: inputs.modo == 'prompts'
         working-directory: cloudflare-worker
         env:
