@@ -72,7 +72,7 @@ jobs:
           [ -n "$CLAVE" ] || { echo "falta la clave"; exit 1; }
           echo "$CLAVE" | base64 -d > pub.pem
           mkdir -p d
-          for k in wh/log.json wa/ia_actividad.json wa/owner_conv.json wa/sin_responder.json wa/handled.json wa/eugenia_pausada.json wa/chat_off.json wa/silenciados.json; do
+          for k in ventas/ventas.json hotmart/wh/log.json wh/log.json wa/ia_actividad.json wa/owner_conv.json wa/sin_responder.json wa/handled.json wa/eugenia_pausada.json wa/chat_off.json wa/silenciados.json; do
             npx --yes wrangler@4 r2 object get "marketing-reels/$k" --remote --file "d/$(echo $k | tr / _)" >/dev/null 2>&1 || echo "no existe" > "d/$(echo $k | tr / _).falta"
           done
           if [ "${SEGUNDOS:-0}" -gt 0 ]; then
