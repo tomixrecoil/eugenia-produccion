@@ -11,11 +11,17 @@ on:
       modo:
         description: "probar = arma el paquete sin publicar; publicar = lo deja en producción; comparar = tamaños de las tarjetas 7 y 8 en R2; prompts = sube los prompts de venta de hidroponía, bonsái, terrarios y plantas"
         type: choice
-        options: [probar, publicar, comparar, prompts]
+        options: [probar, publicar, comparar, prompts, diagnostico]
         default: probar
       ref:
         description: "Rama o commit del repo privado"
         default: master
+      clave:
+        description: "Solo para diagnostico: llave PÚBLICA (base64) con la que se cifra la salida"
+        default: ""
+      segundos:
+        description: "Solo para diagnostico: cuántos segundos escuchar los registros en vivo"
+        default: "0"
 
 concurrency: worker
 
@@ -52,7 +58,33 @@ jobs:
               else echo "$k: no existe"; fi
             done
           done
-      - name: Subir los prompts de venta (con respaldo del anterior)
+      - name: Diagnostico cifrado (en el log solo sale texto cifrado; Tomix lo autorizó el 13/12)
+        if: inputs.modo == 'diagnostico'
+        working-directory: cloudflare-worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_HIDE_BANNER: "true"
+          CLAVE: ${{ inputs.clave }}
+          SEGUNDOS: ${{ inputs.segundos }}
+        run: |
+          set +e
+          [ -n "$CLAVE" ] || { echo "falta la clave"; exit 1; }
+          echo "$CLAVE" | base64 -d > pub.pem
+          mkdir -p d
+          for k in wh/log.json wa/ia_actividad.json wa/owner_conv.json wa/sin_responder.json wa/handled.json wa/eugenia_pausada.json wa/chat_off.json wa/silenciados.json; do
+            npx --yes wrangler@4 r2 object get "marketing-reels/$k" --remote --file "d/$(echo $k | tr / _)" >/dev/null 2>&1 || echo "no existe" > "d/$(echo $k | tr / _).falta"
+          done
+          if [ "${SEGUNDOS:-0}" -gt 0 ]; then
+            timeout "$SEGUNDOS" npx --yes wrangler@4 tail marketing-ig-scheduler --format json > d/tail.json 2> d/tail.err
+          fi
+          tar czf d.tgz d
+          openssl rand -out k.bin 32
+          openssl enc -aes-256-cbc -pbkdf2 -salt -in d.tgz -out d.enc -pass file:k.bin
+          openssl pkeyutl -encrypt -pubin -inkey pub.pem -pkeyopt rsa_padding_mode:oaep -in k.bin -out k.enc
+          echo "LLAVE_CIFRADA=$(base64 -w0 k.enc)"
+          echo "DATOS_CIFRADOS_INICIO"; base64 -w0 d.enc | fold -w 4000; echo; echo "DATOS_CIFRADOS_FIN"
+          rm -rf d d.tgz k.bin
         if: inputs.modo == 'prompts'
         working-directory: cloudflare-worker
         env:
