@@ -9,9 +9,9 @@ on:
   workflow_dispatch:
     inputs:
       modo:
-        description: "probar = arma el paquete sin publicar; publicar = lo deja en producción"
+        description: "probar = arma el paquete sin publicar; publicar = lo deja en producción; comparar = tamaños de las tarjetas 7 y 8 en R2"
         type: choice
-        options: [probar, publicar]
+        options: [probar, publicar, comparar]
         default: probar
       ref:
         description: "Rama o commit del repo privado"
@@ -35,7 +35,23 @@ jobs:
       - name: Revisar que el código no esté roto
         working-directory: cloudflare-worker
         run: node --check src/index.js && git log -1 --format='commit %h'
+      - name: Comparar tarjetas 7 y 8 (solo tamaños y huellas, nunca el texto)
+        if: inputs.modo == 'comparar'
+        working-directory: cloudflare-worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_HIDE_BANNER: "true"
+        run: |
+          for n in hidroponia bonsai terrarios herbologia numerologia; do
+            for k in "state/prompts/${n}_producto.md" "wa/producto_${n}.txt" "wa/producto_${n}.md" "state/prompts/${n}_incluye_ar.txt" "wa/incluye_ar_${n}.txt" "wa/prompt_${n}.txt"; do
+              if npx --yes wrangler@4 r2 object get "marketing-reels/$k" --remote --file o.bin >/dev/null 2>&1; then
+                echo "$k: $(wc -c < o.bin) bytes, huella $(sha256sum o.bin | cut -c1-10)"
+              else echo "$k: no existe"; fi
+            done
+          done
       - name: Publicar
+        if: inputs.modo != 'comparar'
         working-directory: cloudflare-worker
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
