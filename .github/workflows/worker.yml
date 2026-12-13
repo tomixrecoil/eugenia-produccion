@@ -9,9 +9,9 @@ on:
   workflow_dispatch:
     inputs:
       modo:
-        description: "probar = arma el paquete sin publicar; publicar = lo deja en producción; comparar = tamaños de las tarjetas 7 y 8 en R2"
+        description: "probar = arma el paquete sin publicar; publicar = lo deja en producción; comparar = tamaños de las tarjetas 7 y 8 en R2; prompts = sube los prompts de venta de hidroponía, bonsái, terrarios y plantas"
         type: choice
-        options: [probar, publicar, comparar]
+        options: [probar, publicar, comparar, prompts]
         default: probar
       ref:
         description: "Rama o commit del repo privado"
@@ -28,7 +28,9 @@ jobs:
           repository: tomixrecoil/eugenia-marketing-agent
           ssh-key: ${{ secrets.EUGENIA_DEPLOY_KEY }}
           ref: ${{ inputs.ref }}
-          sparse-checkout: cloudflare-worker
+          sparse-checkout: |
+            cloudflare-worker
+            prompts
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
@@ -50,8 +52,28 @@ jobs:
               else echo "$k: no existe"; fi
             done
           done
+      - name: Subir los prompts de venta (con respaldo del anterior)
+        if: inputs.modo == 'prompts'
+        working-directory: cloudflare-worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_HIDE_BANNER: "true"
+        run: |
+          set -e
+          sello=$(date -u +%Y-%m-%dT%H-%M-%SZ)
+          for n in hidroponia bonsai terrarios herbologia; do
+            f="../prompts/venta_${n}.txt"
+            [ "$(wc -c < "$f")" -ge 500 ] || { echo "$n: archivo muy corto, no subo"; exit 1; }
+            if npx --yes wrangler@4 r2 object get "marketing-reels/wa/prompt_${n}.txt" --remote --file viejo.txt >/dev/null 2>&1; then
+              npx --yes wrangler@4 r2 object put "marketing-reels/panel/respaldo/prompts/wa_prompt_${n}.txt-${sello}" --file viejo.txt --remote --content-type "text/plain; charset=utf-8" >/dev/null 2>&1
+            fi
+            npx --yes wrangler@4 r2 object put "marketing-reels/wa/prompt_${n}.txt" --file "$f" --remote --content-type "text/plain; charset=utf-8" >/dev/null 2>&1
+            npx --yes wrangler@4 r2 object get "marketing-reels/wa/prompt_${n}.txt" --remote --file nuevo.txt >/dev/null 2>&1
+            echo "$n: subido $(wc -c < nuevo.txt) bytes, huella $(sha256sum nuevo.txt | cut -c1-10) (local $(sha256sum "$f" | cut -c1-10))"
+          done
       - name: Publicar
-        if: inputs.modo != 'comparar'
+        if: inputs.modo == 'probar' || inputs.modo == 'publicar'
         working-directory: cloudflare-worker
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
