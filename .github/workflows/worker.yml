@@ -1,0 +1,53 @@
+# Publica a Eugenia (Worker marketing-ig-scheduler) desde GitHub, sin ninguna PC (12/12/2026).
+# El código NO vive acá: se lee del repo privado eugenia-marketing-agent con una llave de solo
+# lectura (secreto EUGENIA_DEPLOY_KEY) y se publica con la llave de Cloudflare de la cuenta de
+# Eugenia (CLOUDFLARE_API_TOKEN). Este repo es público: por eso la salida de wrangler no se muestra
+# entera (lista las variables del Worker), solo el resultado.
+name: Publicar Eugenia
+
+on:
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: "probar = arma el paquete sin publicar; publicar = lo deja en producción"
+        type: choice
+        options: [probar, publicar]
+        default: probar
+      ref:
+        description: "Rama o commit del repo privado"
+        default: master
+
+concurrency: worker
+
+jobs:
+  worker:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: tomixrecoil/eugenia-marketing-agent
+          ssh-key: ${{ secrets.EUGENIA_DEPLOY_KEY }}
+          ref: ${{ inputs.ref }}
+          sparse-checkout: cloudflare-worker
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Revisar que el código no esté roto
+        working-directory: cloudflare-worker
+        run: node --check src/index.js && git log -1 --format='commit %h'
+      - name: Publicar
+        working-directory: cloudflare-worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_HIDE_BANNER: "true"
+        run: |
+          set +e
+          npx --yes wrangler@4 deploy ${{ inputs.modo == 'probar' && '--dry-run' || '' }} > salida.log 2>&1
+          rc=$?
+          grep -E "Total Upload|Uploaded marketing|Deployed marketing|Current Version ID|dry-run" salida.log
+          if [ $rc -ne 0 ]; then
+            echo "FALLÓ (código $rc). Primeras líneas del error:"
+            grep -iE "error|✘" salida.log | head -5 | cut -c1-200
+          fi
+          exit $rc
