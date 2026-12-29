@@ -9,9 +9,9 @@ on:
   workflow_dispatch:
     inputs:
       modo:
-        description: "probar = arma el paquete sin publicar; publicar = lo deja en producción; comparar = tamaños de las tarjetas 7 y 8 en R2; prompts = sube los prompts de venta de hidroponía, bonsái, terrarios y plantas"
+        description: "probar = arma el paquete sin publicar; publicar = lo deja en producción; comparar = tamaños de las tarjetas 7 y 8 en R2; prompts = sube los prompts de venta de hidroponía, bonsái, terrarios y plantas; promo = sube el mensaje de la promo por transferencia de los 5 cursos"
         type: choice
-        options: [probar, publicar, comparar, prompts, diagnostico, checkout, despausar]
+        options: [probar, publicar, comparar, prompts, promo, diagnostico, checkout, despausar]
         default: probar
       ref:
         description: "Rama o commit del repo privado"
@@ -110,6 +110,33 @@ jobs:
             npx --yes wrangler@4 r2 object put "marketing-reels/wa/prompt_${n}.txt" --file "$f" --remote --content-type "text/plain; charset=utf-8" >/dev/null 2>&1
             npx --yes wrangler@4 r2 object get "marketing-reels/wa/prompt_${n}.txt" --remote --file nuevo.txt >/dev/null 2>&1
             echo "$n: subido $(wc -c < nuevo.txt) bytes, huella $(sha256sum nuevo.txt | cut -c1-10) (local $(sha256sum "$f" | cut -c1-10))"
+          done
+      - name: Subir el mensaje de la promo por transferencia (con respaldo del anterior)
+        if: inputs.modo == 'promo'
+        working-directory: cloudflare-worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_HIDE_BANNER: "true"
+        run: |
+          set -e
+          sello=$(date -u +%Y-%m-%dT%H-%M-%SZ)
+          npm i --silent --no-fund --no-audit --no-save wrangler@4 >/dev/null 2>&1
+          w() { npx wrangler "$@" --remote >/dev/null 2>&1; }
+          for n in hidroponia bonsai terrarios herbologia numerologia; do
+            f="../prompts/${n}_cta_transfer_ar.txt"; k="wa/cta_transfer_ar_${n}.txt"
+            grep -q '{{MONTO}}' "$f" && grep -q '{{ALIAS}}' "$f" || { echo "$n: faltan marcadores, no subo"; exit 1; }
+            if w r2 object get "marketing-reels/$k" --file viejo.txt; then
+              w r2 object put "marketing-reels/panel/respaldo/prompts/wa_cta_transfer_ar_${n}.txt-${sello}" --file viejo.txt --content-type "text/plain; charset=utf-8"
+            fi
+            w r2 object put "marketing-reels/$k" --file "$f" --content-type "text/plain; charset=utf-8"
+            w r2 object get "marketing-reels/$k" --file nuevo.txt
+            cmp -s "$f" nuevo.txt && echo "$n: subido" || { echo "$n: lo subido no coincide"; exit 1; }
+          done
+          w r2 object get marketing-reels/wa/nichos.json --file n.json
+          jq -r '.nichos | to_entries[] | "\(.key): cuenta propia \((.value.transferencia_ar.alias // "") != ""), tabla \(.value.clave_precios // "sin clave")"' n.json
+          for n in bonsai terrarios herbologia numerologia; do
+            w r2 object get "marketing-reels/wa/precios_pais_${n}.json" --file t.json && echo "tabla $n: Argentina $(jq -r '."54".precio // "falta"' t.json)" || echo "tabla $n: no existe"
           done
       - name: Cambiar un checkout viejo por el nuevo en guiones y fichas de R2 (con respaldo; solo muestra cantidades)
         if: inputs.modo == 'checkout'

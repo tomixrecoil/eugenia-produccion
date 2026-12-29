@@ -19,6 +19,15 @@ jobs:
         working-directory: panel
     steps:
       - uses: actions/checkout@v4
+      # La oficina medieval (Agent Tower compilado) vive en el repo privado: se trae acá y se publica
+      # con el panel, sin pasar por este repo público (29/12). Ver analisis/AGENT_TOWER.md.
+      - uses: actions/checkout@v4
+        with:
+          repository: tomixrecoil/eugenia-marketing-agent
+          ssh-key: ${{ secrets.EUGENIA_DEPLOY_KEY }}
+          path: privado
+          sparse-checkout: cloudflare-worker-panel/public/tower
+      - run: mkdir -p public/tower && cp -r ../privado/cloudflare-worker-panel/public/tower/. public/tower/ && test -s public/tower/index.html
       - uses: actions/setup-node@v4
         with:
           node-version: "20"

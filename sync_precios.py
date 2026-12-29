@@ -168,6 +168,7 @@ def nichos_con_checkout() -> list:
 PRODUCTOS_EXTRA = {
     "herbologia": "https://pay.hotmart.com/S98066991C?checkoutMode=10",
     "terrarios": "https://pay.hotmart.com/S108935395B?checkoutMode=10",
+    "numerologia": "https://pay.hotmart.com/I107162029X?checkoutMode=10",
 }
 # Minutos por corrida para CADA extra. Van DESPUÉS de los nichos y con su propio tope:
 # no le sacan ni un minuto a hidroponía ni a bonsái, que son los que cotiza el chat.
