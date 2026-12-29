@@ -11,7 +11,7 @@ on:
       modo:
         description: "probar = arma el paquete sin publicar; publicar = lo deja en producción; comparar = tamaños de las tarjetas 7 y 8 en R2; prompts = sube los prompts de venta de hidroponía, bonsái, terrarios y plantas"
         type: choice
-        options: [probar, publicar, comparar, prompts, diagnostico, checkout]
+        options: [probar, publicar, comparar, prompts, diagnostico, checkout, despausar]
         default: probar
       ref:
         description: "Rama o commit del repo privado"
@@ -144,6 +144,22 @@ jobs:
           done
           export -f una w cuenta; export sello
           echo $claves | tr ' ' '\n' | xargs -P 6 -I{} bash -c 'una {}'
+      - name: Volver a prender los chats apagados uno por uno (con respaldo; solo muestra cantidades)
+        if: inputs.modo == 'despausar'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_HIDE_BANNER: "true"
+        run: |
+          set -e
+          w() { npx --yes wrangler@4 "$@" --remote >/dev/null 2>&1; }
+          w r2 object get marketing-reels/wa/chat_off.json --file off.json
+          echo "apagados antes: $(jq length off.json)"
+          w r2 object put "marketing-reels/panel/respaldo/chat_off/chat_off-$(date -u +%Y-%m-%dT%H-%M-%SZ).json" --file off.json --content-type application/json
+          echo '[]' > vacio.json
+          w r2 object put marketing-reels/wa/chat_off.json --file vacio.json --content-type application/json
+          w r2 object get marketing-reels/wa/chat_off.json --file ver.json
+          echo "apagados ahora: $(jq length ver.json)"
       - name: Publicar
         if: inputs.modo == 'probar' || inputs.modo == 'publicar'
         working-directory: cloudflare-worker
