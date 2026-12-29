@@ -11,7 +11,7 @@ on:
       modo:
         description: "probar = arma el paquete sin publicar; publicar = lo deja en producción; comparar = tamaños de las tarjetas 7 y 8 en R2; prompts = sube los prompts de venta de hidroponía, bonsái, terrarios y plantas"
         type: choice
-        options: [probar, publicar, comparar, prompts, diagnostico]
+        options: [probar, publicar, comparar, prompts, diagnostico, checkout]
         default: probar
       ref:
         description: "Rama o commit del repo privado"
@@ -22,6 +22,12 @@ on:
       segundos:
         description: "Solo para diagnostico: cuántos segundos escuchar los registros en vivo"
         default: "0"
+      viejo:
+        description: "Solo para checkout: código viejo de Hotmart"
+        default: ""
+      nuevo:
+        description: "Solo para checkout: código nuevo de Hotmart"
+        default: ""
 
 concurrency: worker
 
@@ -105,6 +111,39 @@ jobs:
             npx --yes wrangler@4 r2 object get "marketing-reels/wa/prompt_${n}.txt" --remote --file nuevo.txt >/dev/null 2>&1
             echo "$n: subido $(wc -c < nuevo.txt) bytes, huella $(sha256sum nuevo.txt | cut -c1-10) (local $(sha256sum "$f" | cut -c1-10))"
           done
+      - name: Cambiar un checkout viejo por el nuevo en guiones y fichas de R2 (con respaldo; solo muestra cantidades)
+        if: inputs.modo == 'checkout'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_HIDE_BANNER: "true"
+          VIEJO: ${{ inputs.viejo }}
+          NUEVO: ${{ inputs.nuevo }}
+        run: |
+          [[ "$VIEJO" =~ ^[A-Z][0-9]{6,12}[A-Z]$ && "$NUEVO" =~ ^[A-Z][0-9]{6,12}[A-Z]$ ]] || { echo "códigos inválidos"; exit 1; }
+          mkdir -p r2 && cd r2
+          sello=$(date -u +%Y-%m-%dT%H-%M-%SZ)
+          npm i --silent --no-fund --no-audit wrangler@4 >/dev/null 2>&1
+          w() { npx wrangler "$@" --remote >/dev/null 2>&1; }
+          cuenta() { grep -oF "$1" "$2" | wc -l; }
+          una() {
+            k=$1; f=$(echo "$k" | tr / _)
+            w r2 object get "marketing-reels/$k" --file "$f" || { echo "$k: no existe"; return 0; }
+            v=$(cuenta "$VIEJO" "$f"); n=$(cuenta "$NUEVO" "$f")
+            [ "$v" -gt 0 ] || { echo "$k: viejo 0, nuevo $n (sin cambios)"; return 0; }
+            case "$k" in *.json) t="application/json";; *) t="text/plain; charset=utf-8";; esac
+            w r2 object put "marketing-reels/panel/respaldo/checkout/$f-$sello" --file "$f" --content-type "$t" || { echo "$k: falló el respaldo, no toco"; return 1; }
+            sed "s/$VIEJO/$NUEVO/g" "$f" > "$f.n"
+            w r2 object put "marketing-reels/$k" --file "$f.n" --content-type "$t" || { echo "$k: falló al subir"; return 1; }
+            w r2 object get "marketing-reels/$k" --file "$f.v"
+            cmp -s "$f.n" "$f.v" && echo "$k: cambiado ($v), viejo $(cuenta "$VIEJO" "$f.v"), nuevo $(cuenta "$NUEVO" "$f.v")" || { echo "$k: lo subido no coincide"; return 1; }
+          }
+          claves="wa/nichos.json state/parametros_ia.json wa/prompt.txt wa/reeng_borradores.json wa/owner_instrucciones.json"
+          for n in hidroponia bonsai terrarios herbologia numerologia; do
+            claves="$claves wa/prompt_$n.txt wa/reglas_$n.json wa/producto_$n.txt wa/producto_$n.md wa/incluye_ar_$n.txt state/nichos/$n.yaml state/prompts/${n}_producto.md state/prompts/${n}_incluye_ar.txt"
+          done
+          export -f una w cuenta; export sello
+          echo $claves | tr ' ' '\n' | xargs -P 6 -I{} bash -c 'una {}'
       - name: Publicar
         if: inputs.modo == 'probar' || inputs.modo == 'publicar'
         working-directory: cloudflare-worker
