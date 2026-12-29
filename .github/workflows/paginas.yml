@@ -1,0 +1,57 @@
+# Publica las páginas de venta (Cloudflare Pages, proyecto conocimientosdigital) desde GitHub, sin
+# ninguna PC (29/12/2026). El código NO vive acá: se lee del repo privado eugenia-marketing-agent
+# (paginas-web/public) con la misma llave de solo lectura que worker.yml.
+name: Publicar paginas
+
+on:
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: "probar = revisa archivos y permiso sin publicar; publicar = lo deja en producción"
+        type: choice
+        options: [probar, publicar]
+        default: probar
+      ref:
+        description: "Rama o commit del repo privado"
+        default: master
+
+concurrency: paginas
+
+jobs:
+  paginas:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: tomixrecoil/eugenia-marketing-agent
+          ssh-key: ${{ secrets.EUGENIA_DEPLOY_KEY }}
+          ref: ${{ inputs.ref }}
+          sparse-checkout: paginas-web
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Revisar que estén las páginas y sus botones de compra
+        working-directory: paginas-web/public
+        run: |
+          set -e
+          for p in hidroponia bonsai herbologia terrarios; do
+            n=$(grep -o 'pay.hotmart.com/[A-Z0-9]*' $p.html | wc -l)
+            echo "$p: $n botones, $(grep -o 'pay.hotmart.com/[A-Z0-9]*' $p.html | sort -u | tr '\n' ' ')"
+            [ "$n" -ge 7 ]
+          done
+          test -s index.html
+      - name: Probar el permiso sobre las páginas
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          curl -s "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/conocimientosdigital" \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" | jq -e '{ok: .success, errores: .errors, proyecto: .result.name} | if .ok then . else (., halt_error(1)) end'
+      - name: Publicar
+        if: inputs.modo == 'publicar'
+        working-directory: paginas-web
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_HIDE_BANNER: "true"
+        run: npx --yes wrangler@4 pages deploy public --project-name conocimientosdigital --branch main --commit-dirty=true
