@@ -393,7 +393,7 @@ export const PROMPTS_NICHO = {
  "cta_transfer_ar": {
   "archivo": "{n}_cta_transfer_ar.txt",
   "titulo": "13 · Promoción por transferencia (WhatsApp Argentina)",
-  "ayuda": "Mensaje FIJO, aparte, que se le manda una sola vez a un número de Argentina justo después de una respuesta de Eugenia que ya dio precio, cierre o enlace. Placeholders disponibles: {{MONTO}}, {{ALIAS}}, {{CBU}}, {{BANCO}} (se completan con los 4 campos de abajo)."
+  "ayuda": "Mensaje FIJO, aparte, que se le manda una sola vez a un número de Argentina justo después de una respuesta de Eugenia que ya dio precio, cierre o enlace. El monto se calcula solo: el precio en pesos del checkout con 25% menos. Placeholders disponibles: {{PRECIO_TARJETA}}, {{MONTO}}, {{ALIAS}}, {{CBU}}, {{BANCO}} (se completan con los 4 campos de abajo)."
  },
  "transferencia_ar_alias": {
   "archivo": "{n}_transferencia_ar_alias.txt",
@@ -403,7 +403,7 @@ export const PROMPTS_NICHO = {
  "transferencia_ar_monto": {
   "archivo": "{n}_transferencia_ar_monto.txt",
   "titulo": "15 · Transferencia AR — Monto",
-  "ayuda": "Solo el número, sin \"ARS\" ni signo $ (eso lo agrega el mensaje de arriba)."
+  "ayuda": "Solo de respaldo: el monto se calcula solo (checkout en pesos con 25% menos). Este número se usa únicamente si no se puede leer el precio del checkout."
  },
  "transferencia_ar_cbu": {
   "archivo": "{n}_transferencia_ar_cbu.txt",
