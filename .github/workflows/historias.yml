@@ -1,37 +1,45 @@
-# Historias de Instagram con botón, gratis y sin PC. El código se lee del repo privado, como en worker.yml.
-# Apagado mientras la variable HISTORIAS_CUENTAS esté vacía.
+# El reel recién publicado sale como historia de Instagram con botón, gratis y sin PC. La arranca Eugenia (Worker) apenas
+# Instagram confirma el reel: no tiene horario propio. El código se lee del repo privado, como en worker.yml.
 name: Historias con boton
+run-name: Historia ${{ inputs.reel }}
 on:
-  schedule:
-    - cron: "23 * * * *"
   workflow_dispatch:
     inputs:
+      reel:
+        description: "Id del reel (stk-terra-123456)"
+        required: true
       simular:
-        description: "Armar un video y no entrar a Instagram"
+        description: "Armar el video y no entrar a Instagram"
         type: boolean
-        default: true
-concurrency: historias
+        default: false
+concurrency: historias-${{ inputs.reel }}
 permissions:
   contents: write
 jobs:
-  historias:
+  historia:
     if: vars.HISTORIAS_CUENTAS != '' || inputs.simular
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 15
     env:
-      PUERTA_R2_URL: ${{ vars.PUERTA_R2_URL }}
-      PUERTA_R2_KEY: ${{ secrets.PUERTA_R2_KEY }}
+      REEL: ${{ inputs.reel }}
       HISTORIAS_CUENTAS: ${{ vars.HISTORIAS_CUENTAS }}
       HISTORIAS_ESTADO: ${{ github.workspace }}/estado
       EUGENIA_IG_DIR: /tmp/ig
       PYTHONDONTWRITEBYTECODE: "1"
+      GIT_AUTHOR_NAME: eugenia
+      GIT_COMMITTER_NAME: eugenia
+      GIT_AUTHOR_EMAIL: eugenia@users.noreply.github.com
+      GIT_COMMITTER_EMAIL: eugenia@users.noreply.github.com
     steps:
       - uses: actions/checkout@v4
         with:
           repository: tomixrecoil/eugenia-marketing-agent
           ssh-key: ${{ secrets.EUGENIA_DEPLOY_KEY }}
           persist-credentials: false
-          sparse-checkout: historias
+          sparse-checkout: |
+            /historias/
+            /textos_boton.py
+          sparse-checkout-cone-mode: false
           path: codigo
       - uses: actions/checkout@v4
         with:
@@ -40,29 +48,25 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - id: toca
-        if: ${{ !inputs.simular }}
-        working-directory: codigo/historias
-        run: python nube.py --toca
       - name: Instalar y probar
-        if: inputs.simular || steps.toca.outputs.hay == 'si'
         working-directory: codigo/historias
         run: |
           pip install -q -r requirements.txt pillow
+          ls /usr/share/fonts/truetype/noto/NotoColorEmoji.ttf /usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf >/dev/null 2>&1 \
+            || (sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-color-emoji fonts-liberation >/dev/null)
           python test_historia_propia.py | tail -1
-          python test_nube.py
-          git -C "$HISTORIAS_ESTADO" config user.name eugenia
-          git -C "$HISTORIAS_ESTADO" config user.email eugenia@users.noreply.github.com
+          python test_nube.py | tail -1
       - name: Simular
         if: inputs.simular
         working-directory: codigo/historias
-        run: python nube.py --simular
-      - name: Publicar una
-        if: ${{ !inputs.simular && steps.toca.outputs.hay == 'si' }}
+        run: python nube.py "$REEL" --simular && cp "/tmp/ig/armadas/$REEL/tapa.jpg" /tmp/tapa.jpg
+      - uses: actions/upload-artifact@v4
+        if: inputs.simular
+        with: { name: tapa, path: /tmp/tapa.jpg, retention-days: 3 }
+      # Cada corrida recibe solo la sesión de su cuenta.
+      - name: Publicar
+        if: ${{ !inputs.simular }}
         working-directory: codigo/historias
         env:
-          IG_SESION_HERBOLOGIA: ${{ secrets.IG_SESION_HERBOLOGIA }}
-          IG_SESION_TERRARIOS: ${{ secrets.IG_SESION_TERRARIOS }}
-          IG_SESION_BONSAI: ${{ secrets.IG_SESION_BONSAI }}
-          IG_SESION_HIDROPONIA: ${{ secrets.IG_SESION_HIDROPONIA }}
-        run: python nube.py --publicar
+          IG_SESION: ${{ startsWith(inputs.reel, 'stk-herbo-') && secrets.IG_SESION_HERBOLOGIA || startsWith(inputs.reel, 'stk-terra-') && secrets.IG_SESION_TERRARIOS || startsWith(inputs.reel, 'stk-bonsa-') && secrets.IG_SESION_BONSAI || startsWith(inputs.reel, 'stk-hidro-') && secrets.IG_SESION_HIDROPONIA || '' }}
+        run: python nube.py "$REEL"
