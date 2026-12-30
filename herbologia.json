@@ -12,8 +12,9 @@
   },
   "stk-herbo-702442": {
    "cuando": "2026-12-30T21:41:21+00:00",
-   "estado": "mandando",
-   "texto": "🎁 60% OFF + BONOS | ENTRA YA"
+   "estado": "publicada",
+   "texto": "🎁 60% OFF + BONOS | ENTRA YA",
+   "link": true
   }
  },
  "textos": [
