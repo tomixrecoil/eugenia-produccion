@@ -7,12 +7,12 @@
   },
   "stk-herbo-838634": {
    "cuando": "2026-12-30T15:16:13+00:00",
-   "estado": "mandando",
+   "estado": "falló",
    "texto": "🔥 OFERTA EXCLUSIVA | ENTRA YA"
   }
  },
  "textos": [
   "🔥 OFERTA EXCLUSIVA | ENTRA YA"
  ],
- "pausada": null
+ "pausada": "LoginRequired"
 }
