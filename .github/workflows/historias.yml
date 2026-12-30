@@ -1,0 +1,68 @@
+# Historias de Instagram con botón, gratis y sin PC. El código se lee del repo privado, como en worker.yml.
+# Apagado mientras la variable HISTORIAS_CUENTAS esté vacía.
+name: Historias con boton
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+    inputs:
+      simular:
+        description: "Armar un video y no entrar a Instagram"
+        type: boolean
+        default: true
+concurrency: historias
+permissions:
+  contents: write
+jobs:
+  historias:
+    if: vars.HISTORIAS_CUENTAS != '' || inputs.simular
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      PUERTA_R2_URL: ${{ vars.PUERTA_R2_URL }}
+      PUERTA_R2_KEY: ${{ secrets.PUERTA_R2_KEY }}
+      HISTORIAS_CUENTAS: ${{ vars.HISTORIAS_CUENTAS }}
+      HISTORIAS_ESTADO: ${{ github.workspace }}/estado
+      EUGENIA_IG_DIR: /tmp/ig
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: tomixrecoil/eugenia-marketing-agent
+          ssh-key: ${{ secrets.EUGENIA_DEPLOY_KEY }}
+          persist-credentials: false
+          sparse-checkout: historias
+          path: codigo
+      - uses: actions/checkout@v4
+        with:
+          ref: historias-estado
+          path: estado
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - id: toca
+        if: ${{ !inputs.simular }}
+        working-directory: codigo/historias
+        run: python nube.py --toca
+      - name: Instalar y probar
+        if: inputs.simular || steps.toca.outputs.hay == 'si'
+        working-directory: codigo/historias
+        run: |
+          pip install -q -r requirements.txt pillow
+          python test_historia_propia.py | tail -1
+          python test_nube.py
+          git -C "$HISTORIAS_ESTADO" config user.name eugenia
+          git -C "$HISTORIAS_ESTADO" config user.email eugenia@users.noreply.github.com
+      - name: Simular
+        if: inputs.simular
+        working-directory: codigo/historias
+        run: python nube.py --simular
+      - name: Publicar una
+        if: ${{ !inputs.simular && steps.toca.outputs.hay == 'si' }}
+        working-directory: codigo/historias
+        env:
+          IG_SESION_HERBOLOGIA: ${{ secrets.IG_SESION_HERBOLOGIA }}
+          IG_SESION_TERRARIOS: ${{ secrets.IG_SESION_TERRARIOS }}
+          IG_SESION_BONSAI: ${{ secrets.IG_SESION_BONSAI }}
+          IG_SESION_HIDROPONIA: ${{ secrets.IG_SESION_HIDROPONIA }}
+        run: python nube.py --publicar
