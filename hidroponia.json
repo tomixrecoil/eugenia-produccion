@@ -4,8 +4,15 @@
    "cuando": "2026-12-30T11:41:29-03:00",
    "estado": "publicada",
    "link": true
+  },
+  "stk-hidro-251670-m": {
+   "cuando": "2026-12-30T21:21:13+00:00",
+   "estado": "mandando",
+   "texto": "💥 APROVECHA EL 60% OFF | ENTRA"
   }
  },
- "textos": [],
+ "textos": [
+  "💥 APROVECHA EL 60% OFF | ENTRA"
+ ],
  "pausada": null
 }
