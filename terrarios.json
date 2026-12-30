@@ -4,8 +4,15 @@
    "cuando": "2026-12-30T11:39:31-03:00",
    "estado": "publicada",
    "link": true
+  },
+  "stk-terra-440299": {
+   "cuando": "2026-12-30T15:18:11+00:00",
+   "estado": "mandando",
+   "texto": "60% OFF HOY | ENTRA AHORA 👉"
   }
  },
- "textos": [],
+ "textos": [
+  "60% OFF HOY | ENTRA AHORA 👉"
+ ],
  "pausada": null
 }
