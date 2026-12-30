@@ -1,1 +1,29 @@
-{"hechas":{},"pausadas":{}}
+{
+ "hechas": {
+  "stk-herbo-062047": {
+   "nicho": "herbologia",
+   "cuando": "2026-12-30T11:22:02-03:00",
+   "estado": "publicada",
+   "link": true
+  },
+  "stk-terra-151237": {
+   "nicho": "terrarios",
+   "cuando": "2026-12-30T11:39:31-03:00",
+   "estado": "publicada",
+   "link": true
+  },
+  "stk-bonsa-009312-m": {
+   "nicho": "bonsai",
+   "cuando": "2026-12-30T11:40:51-03:00",
+   "estado": "publicada",
+   "link": true
+  },
+  "stk-hidro-183450": {
+   "nicho": "hidroponia",
+   "cuando": "2026-12-30T11:41:29-03:00",
+   "estado": "publicada",
+   "link": true
+  }
+ },
+ "pausadas": {}
+}
