@@ -145,7 +145,7 @@ async function resumenDia(env) {
   const lista = (a) => (Array.isArray(a) ? a : []);
   const porProducto = (arr) => arr.reduce((o, x) => {
     const p = String(x.producto || "sin dato").slice(0, 80); o[p] = (o[p] || 0) + 1; return o; }, {});
-  const carts = lista(carritos).filter((x) => x.seg === "carrito" && Number(x.ts) >= desde);
+  const carts = lista(carritos).filter((x) => ["carrito", "webhook"].includes(x.seg) && Number(x.ts) >= desde);
   const vent = lista(ventas).filter((x) => ["APPROVED", "COMPLETE"].includes(x.estado) && Number(x.ts) >= desde);
   const pends = lista(pend).filter((x) => Number(x.ts) >= desde);
   return {
