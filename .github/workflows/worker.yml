@@ -9,9 +9,9 @@ on:
   workflow_dispatch:
     inputs:
       modo:
-        description: "probar = arma el paquete sin publicar; publicar = lo deja en producción; comparar = tamaños de las tarjetas 7 y 8 en R2; prompts = sube los prompts de venta de hidroponía, bonsái, terrarios y plantas; promo = sube el mensaje de la promo por transferencia de los 5 cursos"
+        description: "probar = arma el paquete sin publicar; publicar = lo deja en producción; puerta = publica eugenia-puerta-r2; comparar = tamaños de las tarjetas 7 y 8 en R2; prompts = sube los prompts de venta de hidroponía, bonsái, terrarios y plantas; promo = sube el mensaje de la promo por transferencia de los 5 cursos"
         type: choice
-        options: [probar, publicar, comparar, prompts, promo, diagnostico, checkout, despausar]
+        options: [probar, publicar, puerta, comparar, prompts, promo, diagnostico, checkout, despausar]
         default: probar
       ref:
         description: "Rama o commit del repo privado"
@@ -42,6 +42,7 @@ jobs:
           ref: ${{ inputs.ref }}
           sparse-checkout: |
             cloudflare-worker
+            cloudflare-worker-puerta
             prompts
       - uses: actions/setup-node@v4
         with:
@@ -49,6 +50,13 @@ jobs:
       - name: Revisar que el código no esté roto
         working-directory: cloudflare-worker
         run: node --check src/index.js && git log -1 --format='commit %h'
+      # (30/12) Las pruebas corren todas juntas; al ser público, solo se muestra cuál falló.
+      - name: Pruebas de Eugenia
+        if: inputs.modo == 'probar' || inputs.modo == 'publicar' || inputs.modo == 'puerta'
+        working-directory: cloudflare-worker
+        run: |
+          for t in tests/*.mjs; do (node "$t" >/dev/null 2>&1 && echo "ok $t" || echo "FALLA $t") & done > pruebas.txt; wait
+          sort pruebas.txt; ! grep -q "FALLA tests/test_historias" pruebas.txt
       - name: Comparar tarjetas 7 y 8 (solo tamaños y huellas, nunca el texto)
         if: inputs.modo == 'comparar'
         working-directory: cloudflare-worker
@@ -188,8 +196,8 @@ jobs:
           w r2 object get marketing-reels/wa/chat_off.json --file ver.json
           echo "apagados ahora: $(jq length ver.json)"
       - name: Publicar
-        if: inputs.modo == 'probar' || inputs.modo == 'publicar'
-        working-directory: cloudflare-worker
+        if: inputs.modo == 'probar' || inputs.modo == 'publicar' || inputs.modo == 'puerta'
+        working-directory: ${{ inputs.modo == 'puerta' && 'cloudflare-worker-puerta' || 'cloudflare-worker' }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -198,7 +206,7 @@ jobs:
           set +e
           npx --yes wrangler@4 deploy ${{ inputs.modo == 'probar' && '--dry-run' || '' }} > salida.log 2>&1
           rc=$?
-          grep -E "Total Upload|Uploaded marketing|Deployed marketing|Current Version ID|dry-run" salida.log
+          grep -E "Total Upload|Uploaded |Deployed |Current Version ID|dry-run" salida.log
           if [ $rc -ne 0 ]; then
             echo "FALLÓ (código $rc). Primeras líneas del error:"
             grep -iE "error|✘" salida.log | head -5 | cut -c1-200
