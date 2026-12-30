@@ -46,7 +46,7 @@ jobs:
             prompts
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "24"
       - name: Revisar que el código no esté roto
         working-directory: cloudflare-worker
         run: node --check src/index.js && git log -1 --format='commit %h'
@@ -56,7 +56,7 @@ jobs:
         working-directory: cloudflare-worker
         run: |
           for t in tests/*.mjs; do (node "$t" >/dev/null 2>&1 && echo "ok $t" || echo "FALLA $t") & done > pruebas.txt; wait
-          sort pruebas.txt; ! grep -q "FALLA tests/test_historias" pruebas.txt
+          sort pruebas.txt; ! grep -q FALLA pruebas.txt
       - name: Comparar tarjetas 7 y 8 (solo tamaños y huellas, nunca el texto)
         if: inputs.modo == 'comparar'
         working-directory: cloudflare-worker
