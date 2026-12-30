@@ -76,6 +76,14 @@ export default {
       if (url.pathname === "/favicon.webp" || url.pathname === "/favicon.ico") {
         return env.ASSETS.fetch(new Request(new URL("/tower/logo.webp", url)));   // el ícono de Eugenia (la daga de Agent Tower)
       }
+      // (30/12) Resumen de la mañana de Sylvana (Apps Script "Resumen Sylvana"): solo cantidades de las
+      // últimas 24 h, sin mails, nombres ni teléfonos. Entra con su clave (secreto RESUMEN_DIA_KEY).
+      if (url.pathname === "/api/resumen-dia") {
+        const enc = new TextEncoder();
+        if (!env.RESUMEN_DIA_KEY || !igualesSeguro(enc.encode(req.headers.get("x-resumen-clave") || ""), enc.encode(env.RESUMEN_DIA_KEY)))
+          return json({ error: "No" }, 401);
+        return json(await resumenDia(env));
+      }
       if (url.pathname === "/login") return await login(req, env);
       if (url.pathname === "/salir") {
         return new Response(null, { status: 302, headers: {
@@ -126,6 +134,26 @@ export default {
 function json(data, status = 200, extra = {}) {
   return new Response(JSON.stringify(data), { status, headers: {
     "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...extra } });
+}
+
+async function resumenDia(env) {
+  const desde = Date.now() - 24 * 3600e3;
+  const [carritos, ventas, pend] = await Promise.all([
+    leerJson(env, "mail/lista.json", []), leerJson(env, "ventas/ventas.json", []),
+    leerJson(env, "hotmart/pagos_pendientes.json", []),
+  ]);
+  const lista = (a) => (Array.isArray(a) ? a : []);
+  const porProducto = (arr) => arr.reduce((o, x) => {
+    const p = String(x.producto || "sin dato").slice(0, 80); o[p] = (o[p] || 0) + 1; return o; }, {});
+  const carts = lista(carritos).filter((x) => x.seg === "carrito" && Number(x.ts) >= desde);
+  const vent = lista(ventas).filter((x) => ["APPROVED", "COMPLETE"].includes(x.estado) && Number(x.ts) >= desde);
+  const pends = lista(pend).filter((x) => Number(x.ts) >= desde);
+  return {
+    ventana: "últimas 24 horas",
+    carritos_abandonados: { total: carts.length, por_curso: porProducto(carts) },
+    ventas: { total: vent.length, por_curso: porProducto(vent) },
+    pagos_pendientes: { total: pends.length, avisados_por_whatsapp: pends.filter((x) => x.avisado).length },
+  };
 }
 
 async function leerJson(env, key, def) {

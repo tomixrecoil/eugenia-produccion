@@ -3069,7 +3069,7 @@ function rescanPintar(d, total){
   if(!box) return;
   const leidos=d.leidos||0, tot=d.total||total||19;
   const pct=Math.min(100, Math.round(leidos*100/Math.max(1,tot)));
-  // Venezuela/Nicaragua/Cuba no están en el checkout: aparecen en el log pero no
+  // Nicaragua/Cuba no están en el checkout: aparecen en el log pero no
   // son un país leído, y mostrarlos como "último" hacía que el cartel dijera
   // 'último: Nicaragua sin Hotmart -> se saltea' en el medio del escaneo.
   const leidosOk=(d.paises||[]).filter(p=>!p.salteado);
