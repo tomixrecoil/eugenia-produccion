@@ -1,0 +1,70 @@
+# Permiso de Google para que Eugenia lea el Gmail de los cursos (30/12/2026).
+# Lo usa accesos/permiso_gmail.py del repo privado. Este repo es público: acá no se muestra ningún dato.
+#   id      = devuelve, cifrado con la llave pública recibida, el identificador de la app de Google.
+#   guardar = canjea el código (secreto PERMISO_GMAIL, dura minutos), revisa que sea la cuenta correcta y
+#             con los dos permisos pedidos, y lo guarda en Cloudflare como GMAIL_REFRESH_LEER.
+name: Permiso de Gmail
+on:
+  workflow_dispatch:
+    inputs:
+      paso:
+        type: choice
+        options: [id, guardar]
+      clave:
+        description: "Solo para id: llave PÚBLICA (base64)"
+        default: ""
+      pedido:
+        description: "Marca para encontrar la corrida"
+        default: ""
+run-name: "Permiso de Gmail ${{ inputs.paso }} ${{ inputs.pedido }}"
+permissions: {}
+concurrency: permiso-gmail
+jobs:
+  permiso:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Canje
+        env:
+          PASO: ${{ inputs.paso }}
+          CLAVE: ${{ inputs.clave }}
+          URL: ${{ vars.PUERTA_R2_URL }}
+          PUERTA: ${{ secrets.PUERTA_R2_KEY }}
+          LLAVE: ${{ secrets.BOVEDA_PRODUCCION_KEY }}
+          PERMISO: ${{ secrets.PERMISO_GMAIL }}
+          CF: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CUENTA: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          cat > canje.mjs <<'FIN'
+          import crypto from "node:crypto";
+          const e = process.env, fin = (m) => { console.log("RESULTADO " + m); process.exit(m.startsWith("ok") ? 0 : 1); };
+          try {
+            const r = await fetch(e.URL.trim().replace(/\/$/, "") + "/o/panel/boveda_produccion.json",
+              { headers: { "x-clave": e.PUERTA.trim(), "user-agent": "eugenia-produccion/1.0" } });
+            if (!r.ok) fin("no pude leer la bóveda: " + r.status);
+            const caja = await r.json(), ct = Buffer.from(caja.ct, "base64");
+            const d = crypto.createDecipheriv("aes-256-gcm", Buffer.from(e.LLAVE.trim(), "base64"), Buffer.from(caja.iv, "base64"));
+            d.setAuthTag(ct.subarray(-16));
+            const b = JSON.parse(Buffer.concat([d.update(ct.subarray(0, -16)), d.final()]).toString());
+            if (!b.YT_CLIENT_ID || !b.YT_CLIENT_SECRET) fin("falta la app de Google en la bóveda");
+            if (e.PASO === "id") {
+              const k = crypto.createPublicKey(Buffer.from(e.CLAVE, "base64"));
+              console.log("CIFRADO=" + crypto.publicEncrypt({ key: k, oaepHash: "sha256" }, Buffer.from(b.YT_CLIENT_ID.trim())).toString("base64"));
+              fin("ok");
+            }
+            const p = JSON.parse(e.PERMISO);
+            const t = await (await fetch("https://oauth2.googleapis.com/token", { method: "POST", body: new URLSearchParams({
+              client_id: b.YT_CLIENT_ID.trim(), client_secret: b.YT_CLIENT_SECRET.trim(), code: p.code,
+              code_verifier: p.verifier, redirect_uri: p.redirect, grant_type: "authorization_code" }) })).json();
+            if (!t.refresh_token) fin("Google no dio el permiso: " + String(t.error || "sin refresh_token"));
+            const G = "https://www.googleapis.com/auth/", hay = String(t.scope || "").split(" ").sort().join(" ");
+            if (hay !== `${G}gmail.readonly ${G}gmail.send`) fin("faltó tildar alguno de los dos permisos");
+            const yo = await (await fetch("https://gmail.googleapis.com/gmail/v1/users/me/profile", { headers: { Authorization: "Bearer " + t.access_token } })).json();
+            if (String(yo.emailAddress || "").toLowerCase() !== p.correo) fin(yo.emailAddress ? "entraste con otra cuenta de Google" : "no pude leer el Gmail");
+            const c = await fetch(`https://api.cloudflare.com/client/v4/accounts/${e.CUENTA.trim()}/workers/scripts/eugenia-mail-recuperacion/secrets`,
+              { method: "PUT", headers: { Authorization: "Bearer " + e.CF.trim(), "content-type": "application/json" },
+                body: JSON.stringify({ name: "GMAIL_REFRESH_LEER", text: t.refresh_token, type: "secret_text" }) });
+            fin(c.ok ? "ok guardado" + (t.refresh_token_expires_in ? ", vence en " + Math.round(t.refresh_token_expires_in / 86400) + " días" : ", sin vencimiento")
+              : "Cloudflare no lo guardó: " + c.status);
+          } catch (x) { fin("error: " + String(x && x.name)); }
+          FIN
+          node canje.mjs
