@@ -15,11 +15,17 @@
    "estado": "publicada",
    "texto": "🔗 60% OFF ESTA SEMANA | ENTRA",
    "link": true
+  },
+  "stk-bonsa-183941-r2": {
+   "cuando": "2026-12-31T20:41:19+00:00",
+   "estado": "mandando",
+   "texto": "🔥 APROVECHA EL DESCUENTO"
   }
  },
  "textos": [
   "🔗 OBTÉN TUS BONOS | HAZ CLICK",
-  "🔗 60% OFF ESTA SEMANA | ENTRA"
+  "🔗 60% OFF ESTA SEMANA | ENTRA",
+  "🔥 APROVECHA EL DESCUENTO"
  ],
  "pausada": null
 }
