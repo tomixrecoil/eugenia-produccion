@@ -1359,6 +1359,24 @@ def _fuentes_auto(nicho: str, cuantos: int) -> list:
     return [x for par in zip_longest(mudos, hablados) for x in par if x][:cuantos]
 
 
+def _fuente_pedida(nicho: str, tid: str) -> list:
+    """[(mp4, clase)] del TikTok pedido por número (REEL_FUENTE), sin los filtros de elección. Una fuente ya usada
+    sale con guion nuevo: el mudo como REPETIR y el hablado como MUTEADO."""
+    import r2io
+    e = next((x for x in r2io.get_json(MANIFIESTO) or [] if x.get("nicho") == nicho and str(x.get("tid")) == tid), None)
+    if not e:
+        return []
+    clase = "ASMR" if e.get("clase") == "ASMR" else "TRADUCIR"
+    destino = carpeta_de(nicho) / clase / e["carpeta"] / e["archivo"]
+    key = e.get("key") or f"fuentes_src/{nicho}/{e['clase']}/{e['carpeta']}/{e['archivo']}"
+    if not destino.is_file() and not r2io.bajar(key, destino):
+        return []
+    destino.with_suffix(".txt").write_text(e.get("txt") or "", encoding="utf-8")
+    if _usos_de(nicho).get(tid):
+        clase = "REPETIR" if clase == "ASMR" else "MUTEADO"
+    return [(destino, clase)]
+
+
 def producir(nicho: str, cuantos: int = 3, clase: str = "AUTO") -> tuple[list, list]:
     """Devuelve (hechos, errores). Cada 'hecho' ya quedó subido al stock en R2."""
     from src import toggles
@@ -1401,7 +1419,10 @@ def _producir(nicho: str, cuantos: int = 3, clase: str = "AUTO") -> tuple[list, 
     # alternados empezando por un mudo (la cola publica uno de cada uno por día). Mudos:
     # hablados sin audio (MUTEADO), mudos nuevos (ASMR) y mudos ya usados con guion nuevo
     # (REPETIR), todos con guion de Gemini y la fórmula. Antes (01/12) iban primero hablados.
-    if clase == "AUTO":
+    pedida = (os.getenv("REEL_FUENTE") or "").strip()
+    if pedida:
+        fuentes = _fuente_pedida(nicho, pedida)
+    elif clase == "AUTO":
         fuentes = _fuentes_auto(nicho, cuantos)
     else:
         fuentes = [(p, clase) for p in elegir_fuentes(nicho, cuantos, clase=clase)]

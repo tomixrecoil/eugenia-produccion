@@ -19,6 +19,10 @@ on:
         description: "Primera frase del guion y del copy, textual (vacío = como siempre)"
         required: false
         default: ""
+      fuente:
+        description: "Número del TikTok ya catalogado a usar (vacío = elige solo; usar con nicho y cantidad 1)"
+        required: false
+        default: ""
       solo_youtube:
         description: "Solo subir a YouTube lo publicado (no produce: no gasta Gemini ni ElevenLabs)"
         type: boolean
@@ -86,6 +90,7 @@ jobs:
           NICHO: ${{ inputs.nicho }}
           CANTIDAD: ${{ inputs.cantidad }}
           REEL_APERTURA: ${{ inputs.apertura }}
+          REEL_FUENTE: ${{ inputs.fuente }}
         run: |
           args=""
           [ -n "$NICHO" ] && args="$args --nicho $NICHO"
