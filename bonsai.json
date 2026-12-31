@@ -24,8 +24,9 @@
   },
   "stk-bonsa-653473": {
    "cuando": "2026-12-31T21:40:58+00:00",
-   "estado": "mandando",
-   "texto": "OFERTA EXCLUSIVA | ENTRA YA 👉"
+   "estado": "publicada",
+   "texto": "OFERTA EXCLUSIVA | ENTRA YA 👉",
+   "link": true
   }
  },
  "textos": [
