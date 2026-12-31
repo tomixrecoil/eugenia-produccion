@@ -876,13 +876,15 @@ _RE_OFERTA_VIEJA = re.compile(r"📘 ?Aprende más por menos:.*?acceso DE POR VI
 # por mensaje privado (lo hace el Worker: ver analisis/COMENTARIOS_IG.md). La palabra es
 # la misma que dice la voz al cierre (prompts/<nicho>_voz_comun.txt). Tomix, 01/11: antes
 # decía QUIERO para todos y no coincidía con el video.
-PALABRA_COMENTARIO = {"hidroponia": "CULTIVO", "bonsai": "BONSAI",
-                      "terrarios": "TERRARIO", "herbologia": "SANAR"}   # 14/11, Tomix
-_RE_CTA_VIEJO = re.compile(r"\n*💬 Comenta \w+ y te mando el link por privado 📩[ \t]*")
+# 31/12, Tomix: cada palabra promete algo con nombre, la lista de ese curso (hojas.js del Worker).
+PALABRA_COMENTARIO = {"hidroponia": "MATERIALES", "bonsai": "VIVERO",
+                      "terrarios": "FRASCO", "herbologia": "BOTIQUÍN"}
+_RE_CTA_VIEJO = re.compile(r"\n*💬 Comenta \w+ y te mando (?:el link|la lista) por privado 📩[ \t]*")
 
 
 def cta_comentario(nicho: str) -> str:
-    return f"💬 Comenta {PALABRA_COMENTARIO.get(nicho, 'QUIERO')} y te mando el link por privado 📩"
+    palabra = PALABRA_COMENTARIO.get(nicho)
+    return f"💬 Comenta {palabra or 'QUIERO'} y te mando {'la lista' if palabra else 'el link'} por privado 📩"
 
 
 def con_cta_comentario(copy: str, nicho: str) -> str:

@@ -11,6 +11,7 @@
  */
 import { REGLAS_NICHO, PAISES_PRECIOS, FUENTES_TEXTO, PROMPTS_NICHO } from "./meta.js";
 import { NOMBRE_NICHO, normalizarNicho, fuentesDetalle, aYaml, deYaml, entradaWa, pyJson } from "./nicho.js";
+import { filasTracker, totales, enTexto, PASOS, CURSOS, PAGINA_TRACKER } from "./tracker.js";
 
 const COOKIE = "eugenia_sesion";
 const SESION_DIAS = 30;
@@ -115,6 +116,7 @@ export default {
       // tablero de producción y la oficina de Agent Tower comparten sesión y la misma barra.
       const html = (cuerpo) => new Response(cuerpo, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
       if (url.pathname === "/produccion") return html(PAGINA_PRODUCCION);
+      if (url.pathname === "/tracker") return html(PAGINA_TRACKER(ICONO, barra(ABAJO, "/tracker")));
       if (url.pathname === "/oficina") return html(PAGINA_OFICINA);
       if (url.pathname.startsWith("/tower/")) return env.ASSETS.fetch(req);   // Agent Tower compilado (public/tower)
       // Las pantallas de Vértice (Roles y la sala de mensajes del Castillo), adentro de esta página.
@@ -406,6 +408,7 @@ async function api(req, env, url, ctx) {
 
   if (p === "/api/torre") return json(await torreCacheada(env, ctx));
   if (p === "/api/produccion") return json(await produccion(env));
+  if (p === "/api/tracker") return json((await cacheadoAlToque(env, ctx, "tracker", 300, () => tracker(env))) || { error: "no pude sumar los datos" });
   if (p === "/api/castillo") {
     // Los agentes de Vértice para la oficina unificada: se le piden al Castillo con su clave de mirar.
     if (!env.CASTILLO_KEY) return json({ estado: [] });
@@ -1446,6 +1449,15 @@ function torreChats(convs) {
 // La ventana de WhatsApp: 24 h desde el último mensaje del CLIENTE (lo que mande Eugenia no la alarga).
 const enVentana = (ch, ahora) => ahora - ch.escribio < 24 * 3600e3;
 
+// El contador del embudo (31/12): lo miran la pestaña Tracker y el personaje de la oficina.
+async function tracker(env) {
+  const [visitas, ig, fb, mensajes, lista, enviados, ventas] = await Promise.all([leerJson(env, "web/visitas.json", {}), leerJson(env, "stock/metricas_ig.json", {}),
+    leerJson(env, "stock/metricas_fb.json", {}), leerJson(env, "web/mensajes.json", {}), leerJson(env, "mail/lista.json", []), leerJson(env, "mail/enviados.json", []), leerJson(env, "ventas/ventas.json", [])]);
+  const ahora = new Date(), t = filasTracker({ visitas, ig, fb, mensajes, lista, enviados, ventas });
+  return { ok: true, hoy: diaTz(env, ahora), cuando: cuandoTxt(env, ahora), pasos: PASOS, cursos: CURSOS, ...t,
+    semana: totales(t.filas, diaTz(env, new Date(ahora - 6 * 86400e3))), dia: totales(t.filas, diaTz(env, ahora)) };
+}
+
 async function torre(env, nichosPrevios) {
   const ahora = Date.now(), hoy = diaTz(env, new Date());
   const [idx, pubs, salud, convs, pr, ca, igc, fbc, seg, ventas, bov, chatOff, pausa, tg, fallidas, yt, dms, precios, carritos, mails] = await Promise.all([
@@ -1645,7 +1657,16 @@ async function torre(env, nichosPrevios) {
     id: `eliminar:${r.id}`, texto: `Eliminar ${r.id} (${curso(r.nicho)})`,
     confirmar: `Se borra el reel ${r.id} del stock y su video. No se puede deshacer.` })));
 
-  const ocupados = A.filter((a) => a.estado === "trabajando" && a.rol !== "chat").map((a) => a.nombre);
+  // El Tracker, en la sala de Dirección: lee la suma ya hecha (se renueva acá si tiene más de 15 minutos).
+  let trk = await leerJson(env, "panel/cache/tracker.json", null);
+  if (!trk || ahora - trk.ts > 15 * 60e3) {
+    try { trk = { ts: ahora, data: await tracker(env) }; await escribirJson(env, "panel/cache/tracker.json", trk); } catch (e) { console.warn("[tracker]", String(e).slice(0, 120)); }
+  }
+  if (trk && trk.data) A.unshift({ id: "eu-tracker", nombre: "Tracker", rol: "tracker", equipo: DIR, estado: "trabajando",
+    tarea: `Últimos 7 días: ${enTexto(trk.data.semana)}. Hoy: ${trk.data.dia.visitas || 0} visitas, ${trk.data.dia.ventas || 0} ventas`,
+    acciones: [{ id: "tracker", texto: "Ver el embudo", abre: "/tracker?embed=1" }] });
+
+  const ocupados = A.filter((a) => a.estado === "trabajando" && a.rol !== "chat" && a.rol !== "tracker").map((a) => a.nombre);
   A.unshift({ id: "eu-ceo", nombre: "Eugenia", rol: "Lead", equipo: DIR,
     estado: ocupados.length ? "trabajando" : "libre", tarea: ocupados.length ? `Coordinando a ${ocupados.join(", ")}` : "",
     acciones: [{ id: "produccion", texto: "Ver el estado de la producción" }] });
@@ -2002,7 +2023,7 @@ const ICONO = '<link rel="icon" type="image/webp" href="/favicon.webp">';
 const barra = (lugar, activa) => {
   const a = (href, texto) => `<a href="${href}" ${href === activa ? 'aria-current="page" ' : ""}style="padding:7px 13px;border-radius:999px;color:#fff;text-decoration:none${href === activa ? ";background:linear-gradient(120deg,#8b5cf6,#d946ef)" : ""}">${texto}</a>`;
   return `<style>#eugeniaSalir{display:none!important}</style><nav id="eu-barra" aria-label="Secciones de Eugenia" style="position:fixed;z-index:9999;${lugar};display:flex;gap:4px;padding:6px;border-radius:999px;background:rgba(18,14,34,.94);border:1px solid rgba(255,255,255,.12);font:600 13px Inter,system-ui,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.45)">`
-    + a("/", "Panel") + a("/produccion", "Producción") + a("/oficina", "Oficina") + a("/vertice/torre", "Vértice")
+    + a("/", "Panel") + a("/tracker", "Tracker") + a("/produccion", "Producción") + a("/oficina", "Oficina") + a("/vertice/torre", "Vértice")
     + `<a href="/salir" style="padding:7px 13px;border-radius:999px;color:#a7a1c4;text-decoration:none">Salir</a></nav>`;
 };
 const ABAJO = "right:14px;bottom:14px";
