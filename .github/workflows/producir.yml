@@ -15,6 +15,10 @@ on:
         description: "Cuántos (vacío = lo que falte)"
         required: false
         default: ""
+      apertura:
+        description: "Primera frase del guion y del copy, textual (vacío = como siempre)"
+        required: false
+        default: ""
       solo_youtube:
         description: "Solo subir a YouTube lo publicado (no produce: no gasta Gemini ni ElevenLabs)"
         type: boolean
@@ -81,6 +85,7 @@ jobs:
           ELEVENLABS_API_KEY_5: ${{ secrets.ELEVENLABS_API_KEY_5 }}
           NICHO: ${{ inputs.nicho }}
           CANTIDAD: ${{ inputs.cantidad }}
+          REEL_APERTURA: ${{ inputs.apertura }}
         run: |
           args=""
           [ -n "$NICHO" ] && args="$args --nicho $NICHO"

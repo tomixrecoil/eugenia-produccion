@@ -133,7 +133,7 @@ def formato_sugerido(video_id: str, formatos: str) -> str:
 def spanish_script(mode: str, source_text: str, duration_secs: float,
                    api_key: str, model: str,
                    video_id: str = "", nicho: str = "", palabras: int | None = None,
-                   velocidad: float = 1.0) -> str:
+                   velocidad: float = 1.0, apertura: str = "") -> str:
     """mode='describe' (video mudo) o 'translate' (doblar inglés).
 
     Un solo camino (02/11): la fórmula de prompts/voz_describe.txt para los mudos y
@@ -194,6 +194,10 @@ def spanish_script(mode: str, source_text: str, duration_secs: float,
         "- Devuelve SOLO el texto para leer en voz alta: sin timestamps, sin acotaciones, "
         "sin comillas, sin viñetas, sin emojis. Solo las frases corridas.\n"
     )
+    if apertura:   # frase pedida para esta tanda (31/12): manda sobre la regla de la primera frase
+        prompt += (f'- APERTURA OBLIGATORIA: las primeras palabras del guion son, textuales, "{apertura}". La frase '
+                   "siguiente la une con lo que se ve en este video, nombrando algo concreto, y el resto sigue la "
+                   "fórmula. Esas palabras cuentan dentro del largo pedido.\n")
     # Referencia de los reels ganadores del nicho como instrucción de sistema (todas las
     # cuentas la reciben en cada pedido; ver src/referencia.py).
     from src import referencia
@@ -207,7 +211,7 @@ def spanish_script(mode: str, source_text: str, duration_secs: float,
     # doblaje de 70 s). Se pide UNA vez que lo acorte, conservando datos y cierre.
     if len(script.split()) > words * 1.15:
         acortar = (
-            f"Acorta este guion a {words} palabras como máximo. Conserva el gancho, los datos "
+            f"Acorta este guion a {words} palabras como máximo. Conserva textual la primera frase, los datos "
             "concretos más fuertes y la ÚLTIMA frase textual (el cierre). Quita lo que menos "
             "aporta. Mismo idioma y mismo tono. Devuelve SOLO el texto final.\n\n" + script)
         try:

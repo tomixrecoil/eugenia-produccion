@@ -791,10 +791,11 @@ def guion_del_pipeline(nicho: str, niche, clave: str, mp4: Path, out: Path,
     for m in dict.fromkeys([secrets.gemini_model, "gemini-flash-latest",
                             "gemini-3.6-flash"]):
         try:
-            return dubbing.spanish_script(modo, fuente_texto, dur_video,
+            abre = apertura_pedida()
+            return con_apertura(dubbing.spanish_script(modo, fuente_texto, dur_video,
                                           secrets.gemini_api_key, m,
                                           video_id=clave, nicho=nicho,
-                                          palabras=palabras, velocidad=velocidad)
+                                          palabras=palabras, velocidad=velocidad, apertura=abre), abre)
         except Exception as e:  # noqa: BLE001
             ultimo = e
             if _es_cuota(e):
@@ -837,6 +838,10 @@ def copy_posteo(nicho: str, pista: str, link: str = "", descripcion: str = "",
     reglas = config.prompt_de_nicho(nicho, "copy_reglas.txt", "")
     if reglas:
         p += "\n\n" + reglas
+    abre = apertura_pedida()
+    if abre:
+        p += ("\n\nAPERTURA DE ESTE POSTEO (manda sobre la regla del emoji y la pregunta): la primera línea es, "
+              f"textual, \"{abre}\". La segunda línea la une con lo que se ve en el video.")
     if descripcion:
         p += "\n\nDESCRIPCIÓN Y LECTURA DE VENTA DEL VIDEO:\n" + descripcion[:5000]
     if guion:
@@ -844,7 +849,7 @@ def copy_posteo(nicho: str, pista: str, link: str = "", descripcion: str = "",
     r = _gemini(p, nicho)
     if not r or len(r.strip()) < 60:
         return None
-    return con_bloque_oferta(r.strip(), nicho)
+    return con_bloque_oferta(con_apertura(r.strip(), abre, " ✨\n\n"), nicho)
 
 
 # El bloque de oferta lo pone el código, no Gemini: así sale siempre igual
@@ -876,15 +881,34 @@ _RE_OFERTA_VIEJA = re.compile(r"📘 ?Aprende más por menos:.*?acceso DE POR VI
 # por mensaje privado (lo hace el Worker: ver analisis/COMENTARIOS_IG.md). La palabra es
 # la misma que dice la voz al cierre (prompts/<nicho>_voz_comun.txt). Tomix, 01/11: antes
 # decía QUIERO para todos y no coincidía con el video.
-# 31/12, Tomix: cada palabra promete algo con nombre, la lista de ese curso (hojas.js del Worker).
-PALABRA_COMENTARIO = {"hidroponia": "MATERIALES", "bonsai": "VIVERO",
-                      "terrarios": "FRASCO", "herbologia": "BOTIQUÍN"}
-_RE_CTA_VIEJO = re.compile(r"\n*💬 Comenta \w+ y te mando (?:el link|la lista) por privado 📩[ \t]*")
+# 31/12, Tomix: cada cierre promete una PÁGINA PDF que resuelve la duda que más se repite en ese curso. Palabras
+# elegidas con datos (analisis/PAGINAS_PDF.md). El tercero es la página que manda Eugenia (cloudflare-worker/src/hojas.js).
+CIERRE_PDF = {
+    "hidroponia": ("MATERIALES", "con todo lo que lleva y dónde conseguirlo", "hidroponia-materiales"),
+    "terrarios": ("MATERIALES", "con todo lo que lleva tu terrario y dónde conseguirlo", "terrarios-materiales"),
+    "bonsai": ("BONSAI", "sobre cada cuánto regarlo y por qué se seca", "bonsai-riego"),
+    "herbologia": ("SANAR", "con qué planta se usa para cada cosa y cómo prepararla", "herbologia-usos"),
+}
+_RE_CTA_VIEJO = re.compile(r"\n*💬 Comenta \w+ y te mando [^\n]*por privado[^\n]*📩[ \t]*")
+
+
+def apertura_pedida() -> str:
+    """Primera frase pedida para esta tanda (REEL_APERTURA). Vacío = como siempre."""
+    return (os.getenv("REEL_APERTURA") or "").strip().rstrip(".")
+
+
+def con_apertura(texto: str, abre: str, corte: str = ". ") -> str:
+    """La frase pedida va primera sí o sí, aunque el modelo la haya cambiado u olvidado."""
+    if not abre or not texto or re.sub(r"^\W+", "", texto).lower().startswith(abre.lower()):
+        return texto
+    return f"{abre}{corte}{texto.lstrip()}"
 
 
 def cta_comentario(nicho: str) -> str:
-    palabra = PALABRA_COMENTARIO.get(nicho)
-    return f"💬 Comenta {palabra or 'QUIERO'} y te mando {'la lista' if palabra else 'el link'} por privado 📩"
+    if nicho not in CIERRE_PDF:
+        return "💬 Comenta QUIERO y te mando el link por privado 📩"
+    palabra, que, _ = CIERRE_PDF[nicho]
+    return f"💬 Comenta {palabra} y te mando por privado el PDF gratis {que} 📩"
 
 
 def con_cta_comentario(copy: str, nicho: str) -> str:
@@ -1448,7 +1472,8 @@ def _producir(nicho: str, cuantos: int = 3, clase: str = "AUTO") -> tuple[list, 
             latido("productor", etapa="stock")
             armar_stock.agregar(nicho, clave, final, copy, pista[:40],
                                 voz=usada, guion=guion, tipo=tipo,
-                                extras={"arreglado": True, "descripcion": (desc or "")[:8000],
+                                extras={"arreglado": True, "hoja": CIERRE_PDF.get(nicho, ("", "", ""))[2],
+                                        "descripcion": (desc or "")[:8000],
                                         "fuente": tid, "clase": clase, **portada_extras})
             prefijo = {"MUTEADO": "muteado: ", "REPETIR": "repite: "}.get(clase, "")
             registro_fuentes.registrar(nicho, clave, tid, (prefijo + pista)[:60])
