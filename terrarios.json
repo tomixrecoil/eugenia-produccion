@@ -16,11 +16,17 @@
    "estado": "publicada",
    "texto": "60% OFF HOY | ENTRA YA 👉",
    "link": true
+  },
+  "stk-terra-232901": {
+   "cuando": "2026-12-31T09:30:56+00:00",
+   "estado": "mandando",
+   "texto": "🔗 TOCA MÁS INFORMACIÓN"
   }
  },
  "textos": [
   "60% OFF HOY | ENTRA AHORA 👉",
-  "60% OFF HOY | ENTRA YA 👉"
+  "60% OFF HOY | ENTRA YA 👉",
+  "🔗 TOCA MÁS INFORMACIÓN"
  ],
  "pausada": null
 }
