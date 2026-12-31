@@ -31,8 +31,9 @@
   },
   "stk-terra-554603": {
    "cuando": "2026-12-31T21:22:13+00:00",
-   "estado": "mandando",
-   "texto": "🔗 60% OFF ESTA SEMANA | ENTRA"
+   "estado": "publicada",
+   "texto": "🔗 60% OFF ESTA SEMANA | ENTRA",
+   "link": true
   }
  },
  "textos": [
