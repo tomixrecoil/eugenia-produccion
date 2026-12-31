@@ -28,13 +28,19 @@
    "estado": "publicada",
    "texto": "💥 INFORMACIÓN DEL CURSO",
    "link": true
+  },
+  "stk-terra-554603": {
+   "cuando": "2026-12-31T21:22:13+00:00",
+   "estado": "mandando",
+   "texto": "🔗 60% OFF ESTA SEMANA | ENTRA"
   }
  },
  "textos": [
   "60% OFF HOY | ENTRA AHORA 👉",
   "60% OFF HOY | ENTRA YA 👉",
   "🔗 TOCA MÁS INFORMACIÓN",
-  "💥 INFORMACIÓN DEL CURSO"
+  "💥 INFORMACIÓN DEL CURSO",
+  "🔗 60% OFF ESTA SEMANA | ENTRA"
  ],
  "pausada": null
 }
