@@ -27,13 +27,19 @@
    "estado": "publicada",
    "texto": "⏳ APROVECHA EL DESCUENTO",
    "link": true
+  },
+  "stk-herbo-047658": {
+   "cuando": "2026-12-31T21:51:08+00:00",
+   "estado": "mandando",
+   "texto": "60% OFF HOY | ENTRA AHORA 👉"
   }
  },
  "textos": [
   "🔥 OFERTA EXCLUSIVA | ENTRA YA",
   "🎁 60% OFF + BONOS | ENTRA YA",
   "⏳ CURSO ONLINE 60% OFF | ENTRA",
-  "⏳ APROVECHA EL DESCUENTO"
+  "⏳ APROVECHA EL DESCUENTO",
+  "60% OFF HOY | ENTRA AHORA 👉"
  ],
  "pausada": null
 }
