@@ -7,6 +7,7 @@ Edición de video con ffmpeg:
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 from pathlib import Path
 
@@ -70,6 +71,27 @@ def replace_audio(video: Path, audio: Path, out: Path) -> Path:
     return out
 
 
+def _sin_final_negro(video: Path, out: Path) -> Path:
+    """Si el video termina en negro, lo corta donde empieza ese negro (31/12: al alargarlo
+    se congelaba el cuadro negro y el reel cerraba 14 s sin imagen). Si no hay o falla, igual."""
+    dur = probe_duration(video)
+    ini = max(0.0, dur - 10)
+    r = subprocess.run(["ffmpeg", "-hide_banner", "-ss", f"{ini:.3f}", "-i", str(video), "-an",
+                        "-vf", "blackdetect=d=0.03:pic_th=0.95:pix_th=0.10", "-f", "null", "-"],
+                       capture_output=True, text=True, errors="replace")
+    tramos = re.findall(r"black_start:([\d.]+) black_end:([\d.]+)", r.stderr or "")
+    if not tramos or ini + float(tramos[-1][1]) < dur - 0.3:
+        return video
+    corte = ini + float(tramos[-1][0]) - 0.05
+    if corte < 3:
+        return video
+    _run(["ffmpeg", "-y", "-i", str(video), "-t", f"{corte:.3f}",
+          "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+          "-c:a", "aac", "-b:a", "192k", str(out)])
+    log.info("Final en negro cortado: %.1fs -> %.1fs", dur, corte)
+    return out
+
+
 def extend_to_duration(video: Path, target_secs: float, out: Path) -> Path:
     """Alarga el video hasta target_secs congelando el último cuadro. Sirve cuando
     la voz doblada es más larga que el video: sin esto la voz (y el CTA final) se
@@ -78,6 +100,8 @@ def extend_to_duration(video: Path, target_secs: float, out: Path) -> Path:
     delta = max(0.0, target_secs - dur)
     if delta < 0.2:
         return video
+    video = _sin_final_negro(video, out.with_name("sin_negro_" + out.name))
+    delta = max(0.0, target_secs - probe_duration(video))
     # EL AUDIO SE CONSERVA. Antes iba con -an y salía un video MUDO. Eso rompía en
     # cascada al paso siguiente: mix_voice_over() ve que no hay audio que conservar y
     # cae a replace_audio(), así que el ambiente ASMR del video desaparecía. Pasaba
