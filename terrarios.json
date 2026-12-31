@@ -22,12 +22,18 @@
    "estado": "publicada",
    "texto": "🔗 TOCA MÁS INFORMACIÓN",
    "link": true
+  },
+  "stk-terra-604064": {
+   "cuando": "2026-12-31T20:51:12+00:00",
+   "estado": "mandando",
+   "texto": "💥 INFORMACIÓN DEL CURSO"
   }
  },
  "textos": [
   "60% OFF HOY | ENTRA AHORA 👉",
   "60% OFF HOY | ENTRA YA 👉",
-  "🔗 TOCA MÁS INFORMACIÓN"
+  "🔗 TOCA MÁS INFORMACIÓN",
+  "💥 INFORMACIÓN DEL CURSO"
  ],
  "pausada": null
 }
