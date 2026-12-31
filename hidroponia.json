@@ -9,10 +9,16 @@
    "cuando": "2026-12-30T21:21:13+00:00",
    "estado": "falló",
    "texto": "💥 APROVECHA EL 60% OFF | ENTRA"
+  },
+  "stk-hidro-277275": {
+   "cuando": "2026-12-31T15:35:11+00:00",
+   "estado": "mandando",
+   "texto": "💥 60% OFF ESTA SEMANA | ENTRA"
   }
  },
  "textos": [
-  "💥 APROVECHA EL 60% OFF | ENTRA"
+  "💥 APROVECHA EL 60% OFF | ENTRA",
+  "💥 60% OFF ESTA SEMANA | ENTRA"
  ],
  "pausada": null
 }
