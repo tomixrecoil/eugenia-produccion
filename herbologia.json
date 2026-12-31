@@ -21,12 +21,18 @@
    "estado": "publicada",
    "texto": "⏳ CURSO ONLINE 60% OFF | ENTRA",
    "link": true
+  },
+  "stk-herbo-579310-m": {
+   "cuando": "2026-12-31T21:12:22+00:00",
+   "estado": "mandando",
+   "texto": "⏳ APROVECHA EL DESCUENTO"
   }
  },
  "textos": [
   "🔥 OFERTA EXCLUSIVA | ENTRA YA",
   "🎁 60% OFF + BONOS | ENTRA YA",
-  "⏳ CURSO ONLINE 60% OFF | ENTRA"
+  "⏳ CURSO ONLINE 60% OFF | ENTRA",
+  "⏳ APROVECHA EL DESCUENTO"
  ],
  "pausada": null
 }
