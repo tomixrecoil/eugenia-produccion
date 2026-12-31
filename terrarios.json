@@ -25,8 +25,9 @@
   },
   "stk-terra-604064": {
    "cuando": "2026-12-31T20:51:12+00:00",
-   "estado": "mandando",
-   "texto": "💥 INFORMACIÓN DEL CURSO"
+   "estado": "publicada",
+   "texto": "💥 INFORMACIÓN DEL CURSO",
+   "link": true
   }
  },
  "textos": [
