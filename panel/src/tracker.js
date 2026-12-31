@@ -70,7 +70,7 @@ h1{font-size:clamp(28px,4vw,42px);line-height:1.05}h2{font-size:20px;margin:36px
 select,input{font:inherit;color:var(--txt);background:#141024;border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:40px}
 .pasos{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
 .pasos li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 16px;padding:12px 0;border-bottom:1px solid var(--line);align-items:baseline}
-.pasos b{font:700 28px/1 "Space Grotesk",sans-serif;font-variant-numeric:tabular-nums}.pasos small{color:var(--mut);font-size:13px}.pasos small:last-child{text-align:right}
+.pasos b{text-align:right;font:700 28px/1 "Space Grotesk",sans-serif;font-variant-numeric:tabular-nums}.pasos small{color:var(--mut);font-size:13px}.pasos small:last-child{text-align:right}
 .pasos .venta b{color:var(--cian)}.tabla{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
 th,td{text-align:right;padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--mut);font-weight:500}th:first-child,td:first-child{text-align:left}
 :focus-visible{outline:2px solid var(--cian);outline-offset:2px}.embed #eu-barra{display:none!important}
@@ -94,7 +94,7 @@ function pintar(){
   const f=D.filas.filter((x)=>x[0]>=a&&x[0]<=z&&(!c||x[1]===c)&&(!o||x[2]===o)),T={},C={},O={};
   for(const [,cu,or,p,n] of f){T[p]=(T[p]||0)+n;(C[cu]??={})[p]=(C[cu]?.[p]||0)+n;(O[or]??={})[p]=(O[or]?.[p]||0)+n}
   const cada=(n,b,txt)=>b?(n/b*100).toLocaleString("es-AR",{maximumFractionDigits:n/b<.01?2:1})+"% "+txt:"";
-  const rel={visitas:()=>cada(T.visitas||0,T.vistas,"de las vistas"),pago:()=>cada(T.pago||0,T.visitas,"de las visitas"),wa:()=>cada(T.wa||0,T.visitas,"de las visitas"),mensajes:()=>cada(T.mensajes||0,T.wa,"de los que tocaron WhatsApp"),mails:()=>cada(T.mails||0,T.carritos,"de los carritos"),ventas:()=>cada(T.ventas||0,T.pago,"de los que tocaron pagar")};
+  const rel={visitas:()=>cada(T.visitas||0,T.vistas,"de las vistas"),pago:()=>cada(T.pago||0,T.visitas,"de las visitas"),wa:()=>cada(T.wa||0,T.visitas,"de las visitas"),mensajes:()=>a<"2026-12-31"?"se mide desde el 31/12":cada(T.mensajes||0,T.wa,"de los que tocaron WhatsApp"),mails:()=>cada(T.mails||0,T.carritos,"de los carritos"),ventas:()=>cada(T.ventas||0,T.pago,"de los que tocaron pagar")};
   $("pasos").innerHTML=D.pasos.map(([k,n])=>'<li class="'+(k==="ventas"?"venta":"")+'"><span>'+e(n)+'</span><b>'+num(T[k])+'</b>'+(rel[k]&&rel[k]()?'<small></small><small>'+rel[k]()+'</small>':'')+'</li>').join("");
   const tabla=(X,nom)=>'<thead><tr><th>'+nom+'</th>'+D.pasos.map(([,n])=>'<th>'+e(n)+'</th>').join("")+'</tr></thead><tbody>'+(Object.entries(X).sort((p,q)=>(q[1].ventas||0)-(p[1].ventas||0)||(q[1].visitas||0)-(p[1].visitas||0)).map(([k,t])=>'<tr><td>'+e(D.cursos[k]||k)+'</td>'+D.pasos.map(([p])=>'<td>'+(t[p]?num(t[p]):"·")+'</td>').join("")+'</tr>').join("")||'<tr><td>Sin datos en estas fechas</td></tr>')+'</tbody>';
   $("tcurso").innerHTML=tabla(C,"Curso");$("torigen").innerHTML=tabla(O,"Origen");
