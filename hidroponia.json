@@ -15,11 +15,17 @@
    "estado": "publicada",
    "texto": "💥 60% OFF ESTA SEMANA | ENTRA",
    "link": true
+  },
+  "stk-hidro-616726-m": {
+   "cuando": "2026-12-31T20:01:06+00:00",
+   "estado": "mandando",
+   "texto": "⏳ INFORMACIÓN DEL CURSO"
   }
  },
  "textos": [
   "💥 APROVECHA EL 60% OFF | ENTRA",
-  "💥 60% OFF ESTA SEMANA | ENTRA"
+  "💥 60% OFF ESTA SEMANA | ENTRA",
+  "⏳ INFORMACIÓN DEL CURSO"
  ],
  "pausada": null
 }
