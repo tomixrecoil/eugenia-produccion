@@ -18,8 +18,9 @@
   },
   "stk-herbo-504353": {
    "cuando": "2026-12-31T09:11:17+00:00",
-   "estado": "mandando",
-   "texto": "⏳ CURSO ONLINE 60% OFF | ENTRA"
+   "estado": "publicada",
+   "texto": "⏳ CURSO ONLINE 60% OFF | ENTRA",
+   "link": true
   }
  },
  "textos": [
