@@ -12,8 +12,9 @@
   },
   "stk-hidro-277275": {
    "cuando": "2026-12-31T15:35:11+00:00",
-   "estado": "mandando",
-   "texto": "💥 60% OFF ESTA SEMANA | ENTRA"
+   "estado": "publicada",
+   "texto": "💥 60% OFF ESTA SEMANA | ENTRA",
+   "link": true
   }
  },
  "textos": [
