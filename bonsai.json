@@ -21,12 +21,18 @@
    "estado": "publicada",
    "texto": "🔥 APROVECHA EL DESCUENTO",
    "link": true
+  },
+  "stk-bonsa-653473": {
+   "cuando": "2026-12-31T21:40:58+00:00",
+   "estado": "mandando",
+   "texto": "OFERTA EXCLUSIVA | ENTRA YA 👉"
   }
  },
  "textos": [
   "🔗 OBTÉN TUS BONOS | HAZ CLICK",
   "🔗 60% OFF ESTA SEMANA | ENTRA",
-  "🔥 APROVECHA EL DESCUENTO"
+  "🔥 APROVECHA EL DESCUENTO",
+  "OFERTA EXCLUSIVA | ENTRA YA 👉"
  ],
  "pausada": null
 }
