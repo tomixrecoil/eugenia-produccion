@@ -1333,7 +1333,10 @@ def _fuentes_auto(nicho: str, cuantos: int) -> list:
     hablado sale una sola vez). Como los mudos se elegían primero, se muteaba todo y no se
     traducía nada (tanda del 09/12: 6 de 6 muteados con 49 hablados sin usar). En esos dos se
     eligen primero los traducidos, los mudos son los mudos de verdad, y mutear queda solo para
-    completar la tanda si faltan. En hidroponía y bonsái sigue igual: empieza por un mudo."""
+    completar la tanda si faltan. En hidroponía y bonsái sigue igual: empieza por un mudo.
+
+    31/12 (Tomix: "guion nuevo en vez de traducción"): en terrarios y plantas los hablados salen MUTEADO, con guion
+    nuevo sobre lo que se ve. Se guardan más que los traducidos (ver analisis/PAGINAS_PDF.md)."""
     def mudos_de(modos, ya):
         mudos = []
         for modo in modos:
@@ -1346,7 +1349,7 @@ def _fuentes_auto(nicho: str, cuantos: int) -> list:
         return mudos
 
     if nicho in VARIAR_CREADORES:
-        hablados = [(p, "TRADUCIR") for p in elegir_fuentes(nicho, cuantos, clase="TRADUCIR")]
+        hablados = [(p, "MUTEADO") for p in elegir_fuentes(nicho, cuantos, clase="TRADUCIR")]
         mudos = mudos_de(("ASMR", "REPETIR"), {f for f, _ in hablados})
         fuentes = [x for par in zip_longest(hablados, mudos) for x in par if x][:cuantos]
         if len(fuentes) < cuantos:
@@ -1372,7 +1375,7 @@ def _fuente_pedida(nicho: str, tid: str) -> list:
     if not destino.is_file() and not r2io.bajar(key, destino):
         return []
     destino.with_suffix(".txt").write_text(e.get("txt") or "", encoding="utf-8")
-    if _usos_de(nicho).get(tid):
+    if _usos_de(nicho).get(tid) or (clase == "TRADUCIR" and nicho in VARIAR_CREADORES):
         clase = "REPETIR" if clase == "ASMR" else "MUTEADO"
     return [(destino, clase)]
 
