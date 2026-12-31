@@ -24,8 +24,9 @@
   },
   "stk-herbo-579310-m": {
    "cuando": "2026-12-31T21:12:22+00:00",
-   "estado": "mandando",
-   "texto": "⏳ APROVECHA EL DESCUENTO"
+   "estado": "publicada",
+   "texto": "⏳ APROVECHA EL DESCUENTO",
+   "link": true
   }
  },
  "textos": [
