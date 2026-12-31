@@ -30,8 +30,9 @@
   },
   "stk-herbo-047658": {
    "cuando": "2026-12-31T21:51:08+00:00",
-   "estado": "mandando",
-   "texto": "60% OFF HOY | ENTRA AHORA 👉"
+   "estado": "publicada",
+   "texto": "60% OFF HOY | ENTRA AHORA 👉",
+   "link": true
   }
  },
  "textos": [
