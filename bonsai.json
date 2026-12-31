@@ -18,8 +18,9 @@
   },
   "stk-bonsa-183941-r2": {
    "cuando": "2026-12-31T20:41:19+00:00",
-   "estado": "mandando",
-   "texto": "🔥 APROVECHA EL DESCUENTO"
+   "estado": "publicada",
+   "texto": "🔥 APROVECHA EL DESCUENTO",
+   "link": true
   }
  },
  "textos": [
