@@ -21,12 +21,18 @@
    "estado": "publicada",
    "texto": "⏳ INFORMACIÓN DEL CURSO",
    "link": true
+  },
+  "stk-hidro-111811-m": {
+   "cuando": "2026-12-31T21:31:53+00:00",
+   "estado": "mandando",
+   "texto": "🔥 60% DE DESCUENTO | ENTRA YA"
   }
  },
  "textos": [
   "💥 APROVECHA EL 60% OFF | ENTRA",
   "💥 60% OFF ESTA SEMANA | ENTRA",
-  "⏳ INFORMACIÓN DEL CURSO"
+  "⏳ INFORMACIÓN DEL CURSO",
+  "🔥 60% DE DESCUENTO | ENTRA YA"
  ],
  "pausada": null
 }
