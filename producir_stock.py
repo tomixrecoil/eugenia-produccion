@@ -1496,7 +1496,7 @@ def _producir(nicho: str, cuantos: int = 3, clase: str = "AUTO") -> tuple[list, 
             latido("productor", etapa="stock")
             armar_stock.agregar(nicho, clave, final, copy, pista[:40],
                                 voz=usada, guion=guion, tipo=tipo,
-                                extras={"arreglado": True, "hoja": CIERRE_PDF.get(nicho, ("", "", ""))[2],
+                                extras={"arreglado": False, "hoja": CIERRE_PDF.get(nicho, ("", "", ""))[2],
                                         "descripcion": (desc or "")[:8000],
                                         "fuente": tid, "clase": clase, **portada_extras})
             prefijo = {"MUTEADO": "muteado: ", "REPETIR": "repite: "}.get(clase, "")
