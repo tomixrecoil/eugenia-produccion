@@ -110,15 +110,6 @@ def sin_marcas(texto: str) -> str:
     return re.sub(r" *\n *", "\n", t).strip()
 
 
-def vende_en_voz(video_id: str) -> bool:
-    """Si ESTE video nombra el curso en la voz (True) o es contenido puro y la venta va en
-    el copy (False). Mitad y mitad, fijo por video (se puede re-correr sin que cambie).
-    Así funcionaron los ganadores: unos venden en la voz, otros solo dan el 'wow'."""
-    if not video_id:
-        return True
-    return sum(ord(c) for c in str(video_id)) % 2 == 0
-
-
 def formato_sugerido(video_id: str, formatos: str) -> str:
     """El nombre del formato que le toca a este video si varios encajan igual. Los
     formatos van en prompts/<nicho>_formatos.txt separados por una línea '---'; el
@@ -173,12 +164,11 @@ def spanish_script(mode: str, source_text: str, duration_secs: float,
     # escucha va con lo que se ve. Sale de las palabras totales y la duración del video.
     p9 = max(6, round(words * 9 / max(duration_secs, 9))) if palabras else round(9 * WORDS_PER_SEC)
     task = task.replace("{PALABRAS_9S}", str(p9))
+    # Todos los videos nombran el curso, mínimamente (Tomix, 31/12). Antes alternaba sí/no por video.
     comun = comun.replace("{VENDE}", (
-        "SÍ — en este video nombra el curso con UNA o dos frases antes del cierre (qué "
-        "aprende la persona y que es para principiantes), usando solo DATOS VERDADEROS DEL CURSO."
-        if vende_en_voz(video_id) else
-        "NO — en este video NO nombres el curso: es contenido puro, la venta va en el texto "
-        "de la publicación. Solo el cierre obligatorio."))
+        "SÍ, apenas — nombra el curso una sola vez, en UNA frase corta (hasta 15 palabras) justo antes "
+        "del cierre, unida a lo que se acaba de ver y usando solo DATOS VERDADEROS DEL CURSO. Todo lo "
+        "demás es contenido: la historia o los pasos del video se cuentan completos, hasta el resultado final."))
 
     prompt = (
         f"{task}\n\n{source_text[:6000]}\n\n"
