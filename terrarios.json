@@ -40,6 +40,11 @@
    "estado": "publicada",
    "texto": "🔗 OBTÉN TUS BONOS | HAZ CLICK",
    "link": true
+  },
+  "stk-terra-959382": {
+   "cuando": "2027-01-01T21:12:13+00:00",
+   "estado": "mandando",
+   "texto": "🔥 60% OFF + BONOS | ENTRA YA"
   }
  },
  "textos": [
@@ -48,7 +53,8 @@
   "🔗 TOCA MÁS INFORMACIÓN",
   "💥 INFORMACIÓN DEL CURSO",
   "🔗 60% OFF ESTA SEMANA | ENTRA",
-  "🔗 OBTÉN TUS BONOS | HAZ CLICK"
+  "🔗 OBTÉN TUS BONOS | HAZ CLICK",
+  "🔥 60% OFF + BONOS | ENTRA YA"
  ],
  "pausada": null
 }
