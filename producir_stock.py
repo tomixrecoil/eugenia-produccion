@@ -782,9 +782,10 @@ def guion_del_pipeline(nicho: str, niche, clave: str, mp4: Path, out: Path,
     # igual se pasa, se acorta (dubbing) y como red de seguridad se estira el video (videoedit.extend_to_duration).
     dur_video = videoedit.probe_duration(mp4)
     velocidad = _velocidad(niche)
-    if nicho in SOLO_CHARON:
+    charon = va_con_charon(nicho)
+    if charon:
         velocidad = 1.0
-    ritmo = PALABRAS_POR_SEG_CHARON if nicho in SOLO_CHARON else PALABRAS_POR_SEG * velocidad
+    ritmo = PALABRAS_POR_SEG_CHARON if charon else PALABRAS_POR_SEG * velocidad
     palabras = int(dur_video * ritmo)
     # Cascada de MODELOS, no solo de cuentas: cada modelo tiene su propia cuota diaria.
     # El 15/08 las 3 cuentas agotaron gemini-2.5-flash y el re-doblaje quedó girando en
@@ -1105,7 +1106,7 @@ def sintetizar_voz(guion: str, clave: str, niche, solo_charon: bool = False,
     voces.mkdir(parents=True, exist_ok=True)
     # 03/12 (Tomix): terrarios y plantas salen SIEMPRE con Charon, nunca Antonio (Antonio es
     # para hidroponía y bonsái). Reemplaza a Dalia/Jorge (voz_edge) en esos dos.
-    if niche.name in SOLO_CHARON:
+    if va_con_charon(niche.name):
         from src import voz_charon
         try:
             v, align = voz_charon.sintetizar_con_timing(guion, voces / f"voz_{clave}.wav")
@@ -1122,7 +1123,7 @@ def sintetizar_voz(guion: str, clave: str, niche, solo_charon: bool = False,
         return v, align, f"Microsoft/{edge}"
     v = align = None
     usada = ""
-    if not solo_charon:
+    if not solo_charon and niche.name not in SIN_ANTONIO:
         for i, k in enumerate(voiceover.eleven_keys(), 1):
             try:
                 v, align = voiceover.synthesize_timed(
@@ -1144,11 +1145,13 @@ def sintetizar_voz(guion: str, clave: str, niche, solo_charon: bool = False,
         raise CuotaAgotada("Antonio sin cuota ahora; espero la próxima recarga "
                            "antes que usar una voz que no es de la marca")
     if v is None:
+        # Terrarios con Antonio pedido: si no queda cuota va su voz de siempre, no Antoni.
+        cuentas = [] if niche.name in SOLO_CHARON else voiceover.eleven_keys()
         # Antoni probando TODAS las cuentas. Antes probaba solo la última (keys[-1]),
         # que estaba agotada, mientras otras 3 cuentas tenían los 10.000 caracteres
         # libres: el 08 y 09/11 no salió ningún reel por eso.
         ultimo = None
-        for i, k in enumerate(voiceover.eleven_keys(), 1):
+        for i, k in enumerate(cuentas, 1):
             try:
                 v, align = voiceover.synthesize_timed(
                     guion, k, niche.elevenlabs_voice, niche.elevenlabs_model,
@@ -1172,6 +1175,16 @@ def sintetizar_voz(guion: str, clave: str, niche, solo_charon: bool = False,
 
 
 SOLO_CHARON = ("terrarios", "herbologia")
+# 01/01/2027 (Tomix): los ~9 videos por mes que alcanza Antonio van a bonsái (7) y a una prueba en
+# terrarios (2, pedidos con REEL_VOZ=antonio). Hidroponía no lo gasta. Plantas nunca usa Antonio ni
+# Antoni, ni aunque se pida.
+SIN_ANTONIO = ("hidroponia", "herbologia")
+
+
+def va_con_charon(nicho: str) -> bool:
+    if nicho == "terrarios" and (os.getenv("REEL_VOZ") or "").strip().lower() == "antonio":
+        return False
+    return nicho in SOLO_CHARON
 
 
 def voz_edge_de(niche) -> str:

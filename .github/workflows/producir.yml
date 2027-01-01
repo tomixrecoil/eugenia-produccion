@@ -27,6 +27,10 @@ on:
         description: "Página PDF que promete el cierre, ej. bonsai-empezar (vacío = la de siempre; ver PAGINAS_PEDIDAS)"
         required: false
         default: ""
+      voz:
+        description: "antonio = usar Antonio en terrarios (prueba de 2 videos). Vacío = la voz de siempre"
+        required: false
+        default: ""
       solo_youtube:
         description: "Solo subir a YouTube lo publicado (no produce: no gasta Gemini ni ElevenLabs)"
         type: boolean
@@ -96,6 +100,7 @@ jobs:
           REEL_APERTURA: ${{ inputs.apertura }}
           REEL_FUENTE: ${{ inputs.fuente }}
           REEL_HOJA: ${{ inputs.hoja }}
+          REEL_VOZ: ${{ inputs.voz }}
         run: |
           args=""
           [ -n "$NICHO" ] && args="$args --nicho $NICHO"
