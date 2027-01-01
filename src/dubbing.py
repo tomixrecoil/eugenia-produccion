@@ -116,7 +116,8 @@ def vende_en_voz(video_id: str) -> bool:
     Así funcionaron los ganadores: unos venden en la voz, otros solo dan el 'wow'."""
     if not video_id:
         return True
-    return sum(ord(c) for c in str(video_id)) % 2 == 0
+    base = re.sub(r"-r\d+$", "", str(video_id))   # PRUEBA: la repetición hereda lo que le tocó al original
+    return sum(ord(c) for c in base) % 2 == 0
 
 
 def formato_sugerido(video_id: str, formatos: str) -> str:
