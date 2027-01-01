@@ -42,8 +42,9 @@
   },
   "stk-herbo-927598": {
    "cuando": "2027-01-01T21:21:10+00:00",
-   "estado": "mandando",
-   "texto": "⏳ CURSO 100% ONLINE | HAZ CLICK"
+   "estado": "publicada",
+   "texto": "⏳ CURSO 100% ONLINE | HAZ CLICK",
+   "link": true
   }
  },
  "textos": [
