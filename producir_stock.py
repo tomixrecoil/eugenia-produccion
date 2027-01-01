@@ -909,6 +909,16 @@ PAGINAS_PEDIDAS = {
                        "Comenta BONSAI y te mando el PDF gratis: qué árbol sirve para empezar y cómo elegirlo."),
     "herbologia-preparar": ("herbologia", "SANAR", "para preparar infusión, tintura y pomada paso a paso",
                             "Comenta SANAR y te mando el PDF gratis: infusión, tintura y pomada, paso a paso."),
+    "terrarios-riego": ("terrarios", "MATERIALES", "sobre cada cuánto se riega y qué dice el vidrio empañado",
+        "Comenta MATERIALES y te mando el PDF gratis: cada cuánto se riega y qué dice el vidrio empañado."),
+    "terrarios-frasco": ("terrarios", "MATERIALES", "sobre qué frasco de tu casa sirve y qué lleva según el tamaño",
+        "Comenta MATERIALES y te mando el PDF gratis: qué frasco de tu casa sirve y qué lleva según el tamaño."),
+    "terrarios-reemplazos": ("terrarios", "MATERIALES", "sobre con qué reemplazar cada material que no consigas",
+        "Comenta MATERIALES y te mando el PDF gratis: con qué reemplazar cada material que no consigas."),
+    "terrarios-moho": ("terrarios", "MATERIALES", "sobre qué hacer con el moho blanco y los bichitos",
+        "Comenta MATERIALES y te mando el PDF gratis: qué hacer con el moho blanco y los bichitos."),
+    "terrarios-duracion": ("terrarios", "MATERIALES", "sobre cuánto dura y qué hacer cuando las plantas crecen",
+        "Comenta MATERIALES y te mando el PDF gratis: cuánto dura y qué hacer cuando las plantas crecen."),
 }
 
 
