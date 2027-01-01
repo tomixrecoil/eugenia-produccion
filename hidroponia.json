@@ -27,13 +27,19 @@
    "estado": "publicada",
    "texto": "🔥 60% DE DESCUENTO | ENTRA YA",
    "link": true
+  },
+  "stk-hidro-459104": {
+   "cuando": "2027-01-01T09:41:51+00:00",
+   "estado": "mandando",
+   "texto": "🔗 APROVECHA EL DESCUENTO"
   }
  },
  "textos": [
   "💥 APROVECHA EL 60% OFF | ENTRA",
   "💥 60% OFF ESTA SEMANA | ENTRA",
   "⏳ INFORMACIÓN DEL CURSO",
-  "🔥 60% DE DESCUENTO | ENTRA YA"
+  "🔥 60% DE DESCUENTO | ENTRA YA",
+  "🔗 APROVECHA EL DESCUENTO"
  ],
  "pausada": null
 }
