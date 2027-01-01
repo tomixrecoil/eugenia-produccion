@@ -1,19 +1,9 @@
-"""Subtítulos quemados en el video original (23/11, Tomix).
+"""¿El video original trae SUBTÍTULOS quemados (en inglés)?
 
-Algunos TikTok fuente traen subtítulos sobreimpresos (en inglés), por ejemplo el perfil de
-terrarios @worcesterterrariums. Nuestros subtítulos quedaban encima del texto en inglés.
-Acá se detecta si el video trae SUBTÍTULOS y en qué franja, y se calcula la cinta borrosa
-(videoedit.filtro_cinta) que los tapa, con nuestros subtítulos encima.
-
-Solo subtítulos (frases, lo que se dice). NO anotaciones sueltas: en hidroponía a veces
-ponen el nombre de la planta en inglés en una esquina o al costado; eso no lleva cinta
-(Tomix, 23/11).
-
-Modo por nicho (niches/<nicho>.yaml, `cinta_subtitulos`):
-  auto    (por defecto) Gemini mira cada video
-  siempre cinta aunque no detecte (en la franja de nuestros subtítulos)
-  nunca   sin cinta
-Si la detección falla, no se pone cinta (el reel sale como siempre).
+Sirve para NO elegir esos videos en terrarios (producir_stock.SIN_SUBTITULOS): los nuestros
+quedarían encima. Solo subtítulos (frases, lo que se dice); el nombre de una planta en una
+esquina no cuenta. La cinta borrosa que los tapaba se eliminó el 31/12/2026 (Tomix: "nunca
+más se pone una cinta borrosa": tapaba casi todo y salía en videos sin subtítulos).
 """
 from __future__ import annotations
 
@@ -25,10 +15,6 @@ from pathlib import Path
 from src.logging_setup import get_logger
 
 log = get_logger()
-
-PLAY_H = 1920
-MARGEN = 0.025      # aire arriba y abajo de lo que hay que tapar
-ALTO_MAX = 0.34     # una cinta más alta que esto tapa demasiado video
 
 PROMPT = (
     "Estas imágenes son cuadros del MISMO video vertical, en orden. ¿El video tiene "
@@ -76,10 +62,10 @@ def detectar(video: Path, model: str = "gemini-2.5-flash") -> tuple[float, float
         m = re.search(r"\{.*\}", txt, re.S)
         d = json.loads(m.group(0)) if m else {}
     except Exception as e:  # noqa: BLE001
-        log.warning("No pude ver si el video trae subtítulos quemados (%s): sin cinta.", str(e)[:120])
+        log.warning("No pude ver si el video trae subtítulos quemados (%s).", str(e)[:120])
         return None
     if not d.get("subtitulos"):
-        log.info("El video no trae subtítulos quemados: sin cinta.")
+        log.info("El video no trae subtítulos quemados.")
         return None
     try:
         cajas = [c["box_2d"] for c in d.get("cajas", []) if len(c.get("box_2d", [])) == 4]
@@ -91,30 +77,3 @@ def detectar(video: Path, model: str = "gemini-2.5-flash") -> tuple[float, float
         return None
     log.info("Subtítulos quemados en el original: franja %.2f-%.2f del alto.", a, b)
     return a, b
-
-
-def _franja_nuestra(niche) -> tuple[float, float]:
-    """Dónde quedan nuestros subtítulos (subtitles.construir_ass: Alignment 2, MarginV
-    desde abajo sobre 1920 de alto)."""
-    base = 1 - niche.subtitle_margin_v / PLAY_H
-    alto = niche.subtitle_font_size * 0.95 / PLAY_H
-    return base - alto, base + 0.01
-
-
-def cinta_para(video_fuente: Path, niche, model: str = "gemini-2.5-flash") -> tuple[float, float] | None:
-    """(y, alto) de la cinta para videoedit.burn_subtitles, o None si no va."""
-    modo = (getattr(niche, "cinta_subtitulos", "auto") or "auto").lower()
-    if modo == "nunca":
-        return None
-    suya = detectar(video_fuente, model)
-    if suya is None and modo != "siempre":
-        return None
-    a, b = _franja_nuestra(niche)
-    if suya:
-        # La cinta cubre lo suyo y lo nuestro juntos; si quedan muy lejos, solo lo suyo
-        # (nuestros subtítulos van donde siempre).
-        ua, ub = min(a, suya[0]), max(b, suya[1])
-        a, b = (ua, ub) if ub - ua <= ALTO_MAX else suya
-    a, b = max(0.0, a - MARGEN), min(1.0, b + MARGEN)
-    log.info("Cinta borrosa: %.2f-%.2f del alto.", a, b)
-    return round(a, 3), round(b - a, 3)

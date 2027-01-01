@@ -92,40 +92,38 @@ def _sin_final_negro(video: Path, out: Path) -> Path:
     return out
 
 
+LENTO_MAX = 1.2     # hasta cuánto se estira el video para alcanzar a la voz sin que se note
+
+
 def extend_to_duration(video: Path, target_secs: float, out: Path) -> Path:
-    """Alarga el video hasta target_secs congelando el último cuadro. Sirve cuando
-    la voz doblada es más larga que el video: sin esto la voz (y el CTA final) se
-    cortan. El cuadro congelado del final cae justo donde se muestra el mockup."""
-    dur = probe_duration(video)
-    delta = max(0.0, target_secs - dur)
-    if delta < 0.2:
+    """Alarga el video hasta target_secs para que la voz (y el CTA final) no se corten.
+
+    Nunca congela la imagen (31/12, Tomix: quedaban hasta 20 s quietos justo en el cierre):
+    primero lo pasa un poco más lento (LENTO_MAX) y, si falta, repite los últimos segundos,
+    donde se ve el resultado terminado. El audio ambiente se conserva y se estira igual."""
+    if target_secs - probe_duration(video) < 0.2:
         return video
     video = _sin_final_negro(video, out.with_name("sin_negro_" + out.name))
-    delta = max(0.0, target_secs - probe_duration(video))
-    # EL AUDIO SE CONSERVA. Antes iba con -an y salía un video MUDO. Eso rompía en
-    # cascada al paso siguiente: mix_voice_over() ve que no hay audio que conservar y
-    # cae a replace_audio(), así que el ambiente ASMR del video desaparecía. Pasaba
-    # SOLO cuando la voz era más larga que el video, que es justo cuando esta función
-    # se usa — por eso era intermitente y difícil de ver.
-    # apad rellena el audio con silencio los mismos segundos que dura el cuadro
-    # congelado, para que las dos pistas terminen juntas.
-    if has_audio(video):
-        _run([
-            "ffmpeg", "-y", "-i", str(video),
-            "-vf", f"tpad=stop_mode=clone:stop_duration={delta:.3f}",
-            "-af", f"apad=pad_dur={delta:.3f}",
-            "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
-            "-c:a", "aac", "-b:a", "192k", str(out),
-        ])
-    else:
-        _run([
-            "ffmpeg", "-y", "-i", str(video),
-            "-vf", f"tpad=stop_mode=clone:stop_duration={delta:.3f}",
-            "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
-            "-an", str(out),
-        ])
-    log.info("Video extendido +%.1fs (congela último cuadro, audio %s) -> %s",
-             delta, "conservado" if has_audio(video) else "no había", out.name)
+    dur = probe_duration(video)
+    factor = min(LENTO_MAX, target_secs / dur)
+    audio = has_audio(video)
+    lento = out.with_name("lento_" + out.name)
+    _run(["ffmpeg", "-y", "-i", str(video), "-vf", f"setpts={factor:.5f}*PTS,fps=30",
+          *(["-af", f"atempo={1 / factor:.5f}", "-c:a", "aac", "-b:a", "192k"] if audio else ["-an"]),
+          "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", str(lento)])
+    largo = probe_duration(lento)
+    falta = max(0.0, target_secs - largo)
+    if falta < 0.2:
+        log.info("Video estirado x%.2f: %.1fs -> %.1fs", factor, dur, largo)
+        return lento
+    # Las vueltas extra solo hacen falta si la voz dura más del doble que el video.
+    cola = ["-stream_loop", str(int(falta // largo) + 1)] if falta > largo else ["-ss", f"{largo - falta:.3f}"]
+    pistas = "[0:v][0:a][1:v][1:a]concat=n=2:v=1:a=1[v][a]" if audio else "[0:v][1:v]concat=n=2:v=1:a=0[v]"
+    _run(["ffmpeg", "-y", "-i", str(lento), *cola, "-t", f"{falta:.3f}", "-i", str(lento),
+          "-filter_complex", pistas, "-map", "[v]",
+          *(["-map", "[a]", "-c:a", "aac", "-b:a", "192k"] if audio else []),
+          "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", str(out)])
+    log.info("Video estirado x%.2f y %.1fs del final repetidos: %.1fs -> %.1fs", factor, falta, dur, target_secs)
     return out
 
 
@@ -198,17 +196,7 @@ def overlay_logo(video: Path, logo: Path, out: Path, scale: float = 0.35,
     return Path(out)
 
 
-def filtro_cinta(y: float, alto: float, fuerza: int = 22) -> str:
-    """Cinta borrosa a lo ancho del video (23/11, Tomix): tapa los subtítulos que el video
-    original trae quemados (en inglés), y los nuestros van encima. y/alto = fracciones del
-    alto del video (0..1). Devuelve un filtro de ffmpeg que deja el resultado en [cin]."""
-    return (f"[0:v]split[a][b];[b]crop=iw:trunc(ih*{alto}/2)*2:0:trunc(ih*{y}/2)*2,"
-            f"boxblur={fuerza}:3,eq=brightness=-0.06[bl];"
-            f"[a][bl]overlay=0:trunc(main_h*{y}/2)*2[cin]")
-
-
-def burn_subtitles(video: Path, ass_file: Path, out: Path,
-                   cinta: tuple[float, float] | None = None) -> Path:
+def burn_subtitles(video: Path, ass_file: Path, out: Path) -> Path:
     """Quema los subtítulos (.ass) EN el video. Tienen que ir quemados: Instagram,
     Facebook y TikTok no muestran archivos de subtítulos aparte.
     El filtro 'subtitles' de ffmpeg no traga rutas de Windows (C:\\...), así que se
@@ -230,17 +218,9 @@ def burn_subtitles(video: Path, ass_file: Path, out: Path,
     if fuentes_dir.is_dir():
         rel = os.path.relpath(fuentes_dir, start=ass_file.parent).replace("\\", "/")
         fontsdir = f":fontsdir={rel}"
-    # cinta=(y, alto): primero la cinta borrosa sobre los subtítulos originales del video,
-    # después los nuestros encima. Sin cinta, el filtro de siempre.
-    if cinta:
-        filtro = ["-filter_complex",
-                  filtro_cinta(*cinta) + f";[cin]subtitles={ass_file.name}{fontsdir}[v]",
-                  "-map", "[v]", "-map", "0:a?"]
-    else:
-        filtro = ["-vf", f"subtitles={ass_file.name}{fontsdir}"]
     cmd = [
         "ffmpeg", "-y", "-i", str(Path(video).resolve()),
-        *filtro,
+        "-vf", f"subtitles={ass_file.name}{fontsdir}",
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
         "-c:a", "copy", str(Path(out).resolve()),
     ]

@@ -203,7 +203,10 @@ AMBIENTE = 0.22          # cuánto del audio ambiente queda debajo de la voz
 # Fuentes de reserva por tanda: si un video falla, se prueba el siguiente (ver _producir).
 RESERVAS = 2
 
-PALABRAS_POR_SEG = 2.6  # medido 19/10 a x2: 4,5-5,5 palabras/s; se apunta un poco largo (si sobra, se congela el final)
+PALABRAS_POR_SEG = 2.6  # medido 19/10 a x2: 4,5-5,5 palabras/s; vale para ElevenLabs
+# Charon no usa la velocidad del panel. Medido el 31/12: 188 palabras = 68,5 s y 211 = 75,8 s.
+# Con la cuenta de arriba se pedía un 15% de más y el final quedaba congelado.
+PALABRAS_POR_SEG_CHARON = 2.7
 
 
 def _velocidad(niche) -> float:
@@ -376,8 +379,8 @@ def _creadores_apagados(nicho: str) -> set[str]:
     return {creador_de(getattr(n, s, "") or "") for s in n.fuentes_apagadas} - {"?"}
 
 
-# 03/12 (Tomix): en terrarios no se usan videos con subtítulos del creador: la cinta
-# borrosa tapaba casi todo el video. Se descartan con el detector de la cinta.
+# 03/12 (Tomix): en terrarios no se usan videos con subtítulos del creador
+# (saldrían dobles con los nuestros). Se descartan con src/texto_quemado.py.
 SIN_SUBTITULOS = ("terrarios",)
 
 
@@ -776,10 +779,13 @@ def guion_del_pipeline(nicho: str, niche, clave: str, mp4: Path, out: Path,
     # SIN TOPE (19/10/2026, pedido de Tomix): antes había un tope fijo de 42 s y todos
     # los guiones salían cortos. Ahora Gemini recibe la duración REAL del video, la
     # velocidad de la voz y cuántas palabras entran, y escribe para cubrirlo entero. Si
-    # igual se pasa, se acorta (dubbing) y como red de seguridad se congela el final.
+    # igual se pasa, se acorta (dubbing) y como red de seguridad se estira el video (videoedit.extend_to_duration).
     dur_video = videoedit.probe_duration(mp4)
     velocidad = _velocidad(niche)
-    palabras = int(dur_video * PALABRAS_POR_SEG * velocidad)
+    if nicho in SOLO_CHARON:
+        velocidad = 1.0
+    ritmo = PALABRAS_POR_SEG_CHARON if nicho in SOLO_CHARON else PALABRAS_POR_SEG * velocidad
+    palabras = int(dur_video * ritmo)
     # Cascada de MODELOS, no solo de cuentas: cada modelo tiene su propia cuota diaria.
     # El 15/08 las 3 cuentas agotaron gemini-2.5-flash y el re-doblaje quedó girando en
     # vacío toda la noche, con flash-lite intacto. Para un guion de 40 palabras
@@ -1284,15 +1290,7 @@ def renderizar_reel(nicho: str, clave: str, mp4: Path, guion: str, niche,
         palabras_por_grupo=niche.subtitle_palabras, color=niche.subtitle_color,
         minusculas=niche.subtitle_minusculas)
     if ass:
-        # 23/11 (Tomix): si el original trae subtítulos quemados (p. ej. en inglés), una
-        # cinta borrosa los tapa y los nuestros van encima. Gemini mira el video fuente.
-        cinta = None
-        try:
-            from src import texto_quemado
-            cinta = texto_quemado.cinta_para(mp4, niche)
-        except Exception as e:  # noqa: BLE001
-            print(f"  cinta: no pude revisar el video ({str(e)[:100]}); sin cinta", flush=True)
-        final = videoedit.burn_subtitles(final, ass, out / "con_subs.mp4", cinta=cinta)
+        final = videoedit.burn_subtitles(final, ass, out / "con_subs.mp4")
     mk = ROOT / niche.mockup_file
     lg = ROOT / niche.logo_file
     if niche.add_mockup and mk.exists():
