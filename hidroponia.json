@@ -36,8 +36,9 @@
   },
   "stk-hidro-836822-m": {
    "cuando": "2027-01-01T21:31:42+00:00",
-   "estado": "mandando",
-   "texto": "60% OFF HOY | ENTRA AHORA 👉"
+   "estado": "publicada",
+   "texto": "60% OFF HOY | ENTRA AHORA 👉",
+   "link": true
   }
  },
  "textos": [
