@@ -36,8 +36,9 @@
   },
   "stk-bonsa-509728": {
    "cuando": "2027-01-01T21:41:09+00:00",
-   "estado": "mandando",
-   "texto": "🎓 CURSO ONLINE 60% OFF | ENTRA"
+   "estado": "publicada",
+   "texto": "🎓 CURSO ONLINE 60% OFF | ENTRA",
+   "link": true
   }
  },
  "textos": [
