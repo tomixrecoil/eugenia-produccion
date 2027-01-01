@@ -27,13 +27,19 @@
    "estado": "publicada",
    "texto": "OFERTA EXCLUSIVA | ENTRA YA 👉",
    "link": true
+  },
+  "stk-bonsa-212897": {
+   "cuando": "2027-01-01T09:21:09+00:00",
+   "estado": "mandando",
+   "texto": "🎁 60% OFF HOY | HAZ CLICK"
   }
  },
  "textos": [
   "🔗 OBTÉN TUS BONOS | HAZ CLICK",
   "🔗 60% OFF ESTA SEMANA | ENTRA",
   "🔥 APROVECHA EL DESCUENTO",
-  "OFERTA EXCLUSIVA | ENTRA YA 👉"
+  "OFERTA EXCLUSIVA | ENTRA YA 👉",
+  "🎁 60% OFF HOY | HAZ CLICK"
  ],
  "pausada": null
 }
