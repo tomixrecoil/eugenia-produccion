@@ -36,8 +36,9 @@
   },
   "stk-herbo-423190": {
    "cuando": "2027-01-01T09:11:43+00:00",
-   "estado": "mandando",
-   "texto": "🔥 60% OFF HOY | ENTRA YA"
+   "estado": "publicada",
+   "texto": "🔥 60% OFF HOY | ENTRA YA",
+   "link": true
   }
  },
  "textos": [
