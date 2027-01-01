@@ -168,8 +168,7 @@ def _process_media(video_path: Path, analysis_text: str, niche: Niche,
                 log.error("Ninguna cuenta de ElevenLabs pudo generar la voz -> descarto "
                           "el reel.")
             if vo is not None:
-                # Si la voz ES más larga que el video, EXTENDER el video (congela el
-                # último cuadro) ANTES de mezclar, para que la voz/CTA no se CORTEN.
+                # Si la voz ES más larga que el video, EXTENDER el video ANTES de mezclar, para que la voz/CTA no se CORTEN.
                 # Bug real: el reel de Chipre se cortó porque la voz medía ~9s más.
                 vdur = videoedit.probe_duration(vo)
                 if vdur + 0.4 > videoedit.probe_duration(final):
@@ -203,15 +202,7 @@ def _process_media(video_path: Path, analysis_text: str, niche: Niche,
                         color=niche.subtitle_color,
                         minusculas=niche.subtitle_minusculas)
                     if ass:
-                        # 23/11: cinta borrosa si el original trae subtítulos quemados.
-                        cinta = None
-                        try:
-                            from src import texto_quemado
-                            cinta = texto_quemado.cinta_para(video_path, niche, secrets.gemini_model)
-                        except Exception as e:  # noqa: BLE001
-                            log.warning("Cinta: no pude revisar el video (%s).", str(e)[:100])
-                        final = videoedit.burn_subtitles(final, ass, out_dir / "con_subs.mp4",
-                                                         cinta=cinta)
+                        final = videoedit.burn_subtitles(final, ass, out_dir / "con_subs.mp4")
                         note += "+subs"
             else:
                 # REGLA DE ORO: sin voz en español NO se publica. Nunca sale inglés/crudo.

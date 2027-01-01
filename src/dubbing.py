@@ -196,10 +196,10 @@ def spanish_script(mode: str, source_text: str, duration_secs: float,
     script = _text(resp)
     # Limpieza defensiva de posibles restos de formato.
     script = sin_marcas(script)
-    # LARGO (19/10/2026): si se pasa más de un 15% de lo pedido, la voz queda más larga
+    # LARGO (19/10/2026): si se pasa más de un 5% de lo pedido, la voz queda más larga
     # que el video y se congela el último cuadro (pasó: 24 s de imagen quieta en un
     # doblaje de 70 s). Se pide UNA vez que lo acorte, conservando datos y cierre.
-    if len(script.split()) > words * 1.15:
+    if len(script.split()) > words * 1.05:
         acortar = (
             f"Acorta este guion a {words} palabras como máximo. Conserva textual la primera frase, los datos "
             "concretos más fuertes y la ÚLTIMA frase textual (el cierre). Quita lo que menos "
