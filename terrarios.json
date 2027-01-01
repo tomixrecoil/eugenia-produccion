@@ -43,8 +43,9 @@
   },
   "stk-terra-959382": {
    "cuando": "2027-01-01T21:12:13+00:00",
-   "estado": "mandando",
-   "texto": "🔥 60% OFF + BONOS | ENTRA YA"
+   "estado": "publicada",
+   "texto": "🔥 60% OFF + BONOS | ENTRA YA",
+   "link": true
   }
  },
  "textos": [
