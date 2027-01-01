@@ -1428,6 +1428,18 @@ def _fuente_pedida(nicho: str, tid: str) -> list:
     return [(destino, clase)]
 
 
+def clave_de(nicho: str, tid: str, clase: str) -> str:
+    """El id del reel. Muteados y repeticiones llevan sufijo: con la misma clave PISARÍAN el reel original
+    (agregar() reemplaza por id). Un muteado que se repite también (01/01/2027: pisó cinco ya publicados)."""
+    clave = f"stk-{nicho[:5]}-{tid[-6:]}"
+    if clase == "REPETIR":
+        return f"{clave}-r{len(_usos_de(nicho).get(tid, [])) + 1}"
+    if clase == "MUTEADO":
+        n = sum(str(u.get("angulo", "")).startswith("muteado") for u in _usos_de(nicho).get(tid, []))
+        return f"{clave}-m" + (f"-r{n + 1}" if n else "")
+    return clave
+
+
 def producir(nicho: str, cuantos: int = 3, clase: str = "AUTO") -> tuple[list, list]:
     """Devuelve (hechos, errores). Cada 'hecho' ya quedó subido al stock en R2."""
     from src import toggles
@@ -1486,13 +1498,7 @@ def _producir(nicho: str, cuantos: int = 3, clase: str = "AUTO") -> tuple[list, 
         if len(hechos) >= pedidos:
             break       # las reservas que sobran quedan sin usar para la próxima
         tid = (re.search(r"__(\d+)", mp4.name) or [None, ""])[1]
-        clave = f"stk-{nicho[:5]}-{tid[-6:]}"
-        # Muteados y repeticiones llevan sufijo: con la misma clave PISARÍAN el reel
-        # original en el stock (agregar() reemplaza por id).
-        if clase == "MUTEADO":
-            clave += "-m"
-        elif clase == "REPETIR":
-            clave += f"-r{len(_usos_de(nicho).get(tid, [])) + 1}"
+        clave = clave_de(nicho, tid, clase)
         try:
             latido("productor", corriendo=True, etapa="seleccion", nicho=nicho,
                    video_actual=clave, hechos=len(hechos), guion="", copy="", voz="",
