@@ -801,7 +801,8 @@ def guion_del_pipeline(nicho: str, niche, clave: str, mp4: Path, out: Path,
             return con_apertura(dubbing.spanish_script(modo, fuente_texto, dur_video,
                                           secrets.gemini_api_key, m,
                                           video_id=clave, nicho=nicho,
-                                          palabras=palabras, velocidad=velocidad, apertura=abre), abre)
+                                          palabras=palabras, velocidad=velocidad, apertura=abre,
+                                          cierre=cierre_de(nicho)[3]), abre)
         except Exception as e:  # noqa: BLE001
             ultimo = e
             if _es_cuota(e):
@@ -895,6 +896,32 @@ CIERRE_PDF = {
     "bonsai": ("BONSAI", "sobre cada cuánto regarlo y por qué se seca", "bonsai-riego"),
     "herbologia": ("SANAR", "con qué planta se usa para cada cosa y cómo prepararla", "herbologia-usos"),
 }
+# Las otras páginas de cada curso (01/01/2027). Se piden para una tanda con REEL_HOJA ("Producir reels", casillero `hoja`);
+# sin pedirla, sale el cierre de siempre. Misma palabra: la página que recibe cada uno la decide el reel.
+# clave: (curso, palabra, promesa del copy, última frase hablada)
+PAGINAS_PEDIDAS = {
+    "hidroponia-nutrientes": ("hidroponia", "MATERIALES", "con qué se le pone al agua y cómo se mezcla",
+                              "Comenta MATERIALES y te mando el PDF gratis: qué se le pone al agua y cómo se mezcla."),
+    "terrarios-plantas": ("terrarios", "MATERIALES", "con qué plantas lleva y dónde conseguir musgo",
+                          "Comenta MATERIALES y te mando el PDF gratis: qué plantas lleva y dónde conseguir musgo."),
+    "bonsai-empezar": ("bonsai", "BONSAI", "sobre qué árbol sirve para empezar y cómo elegirlo",
+                       "Comenta BONSAI y te mando el PDF gratis: qué árbol sirve para empezar y cómo elegirlo."),
+    "herbologia-preparar": ("herbologia", "SANAR", "para preparar infusión, tintura y pomada paso a paso",
+                            "Comenta SANAR y te mando el PDF gratis: infusión, tintura y pomada, paso a paso."),
+}
+
+
+def cierre_de(nicho: str) -> tuple[str, str, str, str]:
+    """(palabra, promesa del copy, página, última frase hablada). La frase va vacía si es la de siempre."""
+    pedida = (os.getenv("REEL_HOJA") or "").strip()
+    if pedida and pedida not in PAGINAS_PEDIDAS:
+        raise ValueError(f"no conozco la página {pedida}; las que hay: {', '.join(PAGINAS_PEDIDAS)}")
+    if pedida and PAGINAS_PEDIDAS[pedida][0] == nicho:
+        _, palabra, que, frase = PAGINAS_PEDIDAS[pedida]
+        return palabra, que, pedida, frase
+    return (*CIERRE_PDF.get(nicho, ("", "", "")), "")
+
+
 _RE_CTA_VIEJO = re.compile(r"\n*💬 Comenta \w+ y te mando [^\n]*por privado[^\n]*📩[ \t]*")
 
 
@@ -913,7 +940,7 @@ def con_apertura(texto: str, abre: str, corte: str = ". ") -> str:
 def cta_comentario(nicho: str) -> str:
     if nicho not in CIERRE_PDF:
         return "💬 Comenta QUIERO y te mando el link por privado 📩"
-    palabra, que, _ = CIERRE_PDF[nicho]
+    palabra, que, *_ = cierre_de(nicho)
     return f"💬 Comenta {palabra} y te mando por privado el PDF gratis {que} 📩"
 
 
@@ -1398,6 +1425,7 @@ def _producir(nicho: str, cuantos: int = 3, clase: str = "AUTO") -> tuple[list, 
     config.read_env()
     import armar_stock
     import registro_fuentes
+    cierre_de(nicho)   # una página mal escrita frena acá, antes de gastar nada
 
     # Un nicho a medio configurar no se rompe: se dice POR QUÉ no puede producir. Sin
     # esto, uno sin link de venta llegaba hasta el copy y publicaba "PENDIENTE" de link.
@@ -1494,7 +1522,7 @@ def _producir(nicho: str, cuantos: int = 3, clase: str = "AUTO") -> tuple[list, 
             latido("productor", etapa="stock")
             armar_stock.agregar(nicho, clave, final, copy, pista[:40],
                                 voz=usada, guion=guion, tipo=tipo,
-                                extras={"arreglado": True, "hoja": CIERRE_PDF.get(nicho, ("", "", ""))[2],
+                                extras={"arreglado": True, "hoja": cierre_de(nicho)[2],
                                         "descripcion": (desc or "")[:8000],
                                         "fuente": tid, "clase": clase, **portada_extras})
             prefijo = {"MUTEADO": "muteado: ", "REPETIR": "repite: "}.get(clase, "")

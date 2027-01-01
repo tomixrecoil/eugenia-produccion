@@ -124,7 +124,7 @@ def formato_sugerido(video_id: str, formatos: str) -> str:
 def spanish_script(mode: str, source_text: str, duration_secs: float,
                    api_key: str, model: str,
                    video_id: str = "", nicho: str = "", palabras: int | None = None,
-                   velocidad: float = 1.0, apertura: str = "") -> str:
+                   velocidad: float = 1.0, apertura: str = "", cierre: str = "") -> str:
     """mode='describe' (video mudo) o 'translate' (doblar inglés).
 
     Un solo camino (02/11): la fórmula de prompts/voz_describe.txt para los mudos y
@@ -158,6 +158,8 @@ def spanish_script(mode: str, source_text: str, duration_secs: float,
     # tres viven en prompts/ por nicho; un nicho sin esos archivos sale igual que antes.
     formatos = config.prompt_de_nicho(nicho, "formatos.txt", "")
     datos = config.prompt_de_nicho(nicho, "datos.txt", "")
+    if cierre:   # esta tanda promete otra página PDF (01/01/2027): cambia solo la última frase
+        comun = re.sub(r'(CIERRE OBLIGATORIO[^\n]*\n\s*)"[^"]*"', lambda m: f'{m[1]}"{cierre}"', comun)
     task = (task.replace("{FORMATOS}", formatos)
                 .replace("{FORMATO_SUGERIDO}", formato_sugerido(video_id, formatos)))
     # Palabras por cada parte de 9 s (3 tramos de 3 s de la descripción): así lo que se
@@ -188,6 +190,9 @@ def spanish_script(mode: str, source_text: str, duration_secs: float,
         prompt += (f'- APERTURA OBLIGATORIA: las primeras palabras del guion son, textuales, "{apertura}". La frase '
                    "siguiente la une con lo que se ve en este video, nombrando algo concreto, y el resto sigue la "
                    "fórmula. Esas palabras cuentan dentro del largo pedido.\n")
+    if cierre:
+        prompt += (f'- TEMA: el cierre promete una guía ("{cierre}"). Cuenta este video desde ese tema, con lo que se ve, '
+                   "para que el cierre sea lo que sigue.\n")
     # Referencia de los reels ganadores del nicho como instrucción de sistema (todas las
     # cuentas la reciben en cada pedido; ver src/referencia.py).
     from src import referencia
