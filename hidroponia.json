@@ -30,8 +30,9 @@
   },
   "stk-hidro-459104": {
    "cuando": "2027-01-01T09:41:51+00:00",
-   "estado": "mandando",
-   "texto": "🔗 APROVECHA EL DESCUENTO"
+   "estado": "publicada",
+   "texto": "🔗 APROVECHA EL DESCUENTO",
+   "link": true
   }
  },
  "textos": [
