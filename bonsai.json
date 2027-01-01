@@ -30,8 +30,9 @@
   },
   "stk-bonsa-212897": {
    "cuando": "2027-01-01T09:21:09+00:00",
-   "estado": "mandando",
-   "texto": "🎁 60% OFF HOY | HAZ CLICK"
+   "estado": "publicada",
+   "texto": "🎁 60% OFF HOY | HAZ CLICK",
+   "link": true
   }
  },
  "textos": [
