@@ -24,7 +24,7 @@ on:
         required: false
         default: ""
       hoja:
-        description: "Página PDF que promete el cierre, ej. bonsai-empezar (vacío = la de siempre; ver PAGINAS_PEDIDAS)"
+        description: "Página PDF que promete el cierre, ej. bonsai-empezar (vacío = sin PDF, con los dos finales; ver PAGINAS_PEDIDAS y CIERRE_PDF)"
         required: false
         default: ""
       voz:

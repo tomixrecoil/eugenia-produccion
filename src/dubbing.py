@@ -160,6 +160,7 @@ def spanish_script(mode: str, source_text: str, duration_secs: float,
     datos = config.prompt_de_nicho(nicho, "datos.txt", "")
     if cierre:   # esta tanda promete otra página PDF (01/01/2027): cambia solo la última frase
         comun = re.sub(r'(CIERRE OBLIGATORIO[^\n]*\n\s*)"[^"]*"', lambda m: f'{m[1]}"{cierre}"', comun)
+        task = re.sub(r'"Comenta [A-ZÁÉÍÓÚÑ]{4,} y te mando[^"]*"', lambda _: f'"{cierre}"', task)
     task = (task.replace("{FORMATOS}", formatos)
                 .replace("{FORMATO_SUGERIDO}", formato_sugerido(video_id, formatos)))
     # Palabras por cada parte de 9 s (3 tramos de 3 s de la descripción): así lo que se
@@ -190,7 +191,7 @@ def spanish_script(mode: str, source_text: str, duration_secs: float,
         prompt += (f'- APERTURA OBLIGATORIA: las primeras palabras del guion son, textuales, "{apertura}". La frase '
                    "siguiente la une con lo que se ve en este video, nombrando algo concreto, y el resto sigue la "
                    "fórmula. Esas palabras cuentan dentro del largo pedido.\n")
-    if cierre:
+    if "PDF" in cierre:
         prompt += (f'- TEMA: el cierre promete una guía ("{cierre}"). Cuenta este video desde ese tema, con lo que se ve, '
                    "para que el cierre sea lo que sigue.\n")
     # Referencia de los reels ganadores del nicho como instrucción de sistema (todas las

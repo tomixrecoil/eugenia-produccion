@@ -41,6 +41,7 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
 import config  # noqa: E402
+from src import dos_finales  # noqa: E402
 from src.logging_setup import get_logger  # noqa: E402
 
 log = get_logger()
@@ -923,13 +924,18 @@ PAGINAS_PEDIDAS = {
 
 
 def cierre_de(nicho: str) -> tuple[str, str, str, str]:
-    """(palabra, promesa del copy, página, última frase hablada). La frase va vacía si es la de siempre."""
+    """(palabra, promesa del copy, página, última frase hablada). La frase va vacía si es la del prompt.
+    02/01/2027 (Tomix): la página PDF se pide con REEL_HOJA (también las cuatro de CIERRE_PDF). Sin pedirla, el video
+    lleva los dos finales de src/dos_finales.py: sin palabra ni página."""
     pedida = (os.getenv("REEL_HOJA") or "").strip()
-    if pedida and pedida not in PAGINAS_PEDIDAS:
-        raise ValueError(f"no conozco la página {pedida}; las que hay: {', '.join(PAGINAS_PEDIDAS)}")
-    if pedida and PAGINAS_PEDIDAS[pedida][0] == nicho:
+    hay = [*PAGINAS_PEDIDAS, *(c[2] for c in CIERRE_PDF.values())]
+    if pedida and pedida not in hay:
+        raise ValueError(f"no conozco la página {pedida}; las que hay: {', '.join(hay)}")
+    if PAGINAS_PEDIDAS.get(pedida, ("",))[0] == nicho:
         _, palabra, que, frase = PAGINAS_PEDIDAS[pedida]
         return palabra, que, pedida, frase
+    if nicho in CIERRE_PDF and CIERRE_PDF[nicho][2] != pedida:
+        return "", "", "", dos_finales.REEL
     return (*CIERRE_PDF.get(nicho, ("", "", "")), "")
 
 
@@ -956,7 +962,10 @@ def cta_comentario(nicho: str) -> str:
 
 
 def con_cta_comentario(copy: str, nicho: str) -> str:
-    return _RE_CTA_VIEJO.sub("", copy).rstrip() + "\n\n" + cta_comentario(nicho)
+    copy = _RE_CTA_VIEJO.sub("", copy).rstrip()
+    if cierre_de(nicho)[3] == dos_finales.REEL:   # alcanza con el renglón del enlace (en Instagram: "mi perfil")
+        return re.sub(r"(?m)^👇.*\bComenta [A-ZÁÉÍÓÚÑ]{4,}.*$", "👇 Empieza hoy mismo", copy)
+    return copy + "\n\n" + cta_comentario(nicho)
 
 
 def con_bloque_oferta(copy: str, nicho: str) -> str:
@@ -1286,13 +1295,13 @@ def _audio_con_voz(video: Path) -> bool:
 def renderizar_reel(nicho: str, clave: str, mp4: Path, guion: str, niche,
                     solo_charon: bool = False,
                     sin_voz_no_marca: bool = False,
-                    mutear: bool = False) -> tuple[Path, str]:
-    """Video fuente + guion -> publicar.mp4 con voz, subs, mockup y logo.
+                    mutear: bool = False, voz: tuple | None = None) -> tuple[Path, str]:
+    """Video fuente + guion -> publicar.mp4 con voz, subs, mockup y logo. `voz`: (audio, tiempos, cuál) ya hecha.
     Devuelve (ruta_final, voz_usada). Todo local salvo la síntesis de voz."""
     from src import videoedit, subtitles
 
-    v, align, usada = sintetizar_voz(guion, clave, niche, solo_charon=solo_charon,
-                                     sin_voz_no_marca=sin_voz_no_marca)
+    v, align, usada = voz or sintetizar_voz(guion, clave, niche, solo_charon=solo_charon,
+                                            sin_voz_no_marca=sin_voz_no_marca)
     latido("productor", etapa="montaje", voz=usada or "")
     v = Path(v)
     # Normalizada para que no suba y baje sola entre frases (Charon las genera de a una).
@@ -1440,6 +1449,16 @@ def clave_de(nicho: str, tid: str, clase: str) -> str:
     return clave
 
 
+def subir_con_enlace(clave: str, mp4: Path) -> dict:
+    """La versión "aquí abajo" (Facebook e historia). Si no sube, ahí sale la del perfil."""
+    import armar_stock
+    key = f"reels/{clave}_enlace.mp4"
+    if not armar_stock.r2_put(mp4, f"{armar_stock.BUCKET}/{key}", "video/mp4"):
+        log.warning("%s: no subió la versión con enlace", clave)
+        return {}
+    return {"url_enlace": f"{armar_stock.BASE_PUBLICA}/{key}"}
+
+
 def producir(nicho: str, cuantos: int = 3, clase: str = "AUTO") -> tuple[list, list]:
     """Devuelve (hechos, errores). Cada 'hecho' ya quedó subido al stock en R2."""
     from src import toggles
@@ -1510,6 +1529,9 @@ def _producir(nicho: str, cuantos: int = 3, clase: str = "AUTO") -> tuple[list, 
             # ASMR). Un solo camino (02/11): la repetición usa el mismo texto que los nuevos.
             guion = guion_del_pipeline(nicho, niche, clave, mp4, out,
                                        clase="ASMR" if clase in ("MUTEADO", "REPETIR") else clase)
+            cuerpo = dos_finales.sin_cierre(guion) if cierre_de(nicho)[3] == dos_finales.REEL else ""
+            if cuerpo:
+                guion = f"{cuerpo} {dos_finales.REEL}"
             latido("productor", etapa="copy", guion=(guion or "")[:600])
             desc_f = out / "descripcion_gemini.txt"
             desc = desc_f.read_text(encoding="utf-8", errors="ignore") if desc_f.is_file() else ""
@@ -1521,8 +1543,15 @@ def _producir(nicho: str, cuantos: int = 3, clase: str = "AUTO") -> tuple[list, 
                 continue
 
             latido("productor", etapa="voz", copy=copy[:600])
-            final, usada = renderizar_reel(nicho, clave, mp4, guion, niche,
-                                           mutear=clase in ("MUTEADO", "TRADUCIR"))
+            mutear, voces, enlace_extras = clase in ("MUTEADO", "TRADUCIR"), {}, {}
+            if cuerpo:
+                v, tiempos, usada = sintetizar_voz(f"{guion} {dos_finales.ENLACE}", clave, niche)
+                voces = {k: (*par, usada) for k, par in dos_finales.partir(v, tiempos).items()}
+            final, usada = renderizar_reel(nicho, clave, mp4, guion, niche, mutear=mutear, voz=voces.get("reel"))
+            if cuerpo:
+                otro, _ = renderizar_reel(nicho, f"{clave}_enlace", mp4, guion, niche, mutear=mutear,
+                                          voz=voces["enlace"])
+                enlace_extras = subir_con_enlace(clave, otro)
 
             # El panel "Generados" y el publisher leen copy_final.txt del output local.
             # El stock guardaba el copy SOLO en el index de R2: la interfaz mostraba
@@ -1553,7 +1582,7 @@ def _producir(nicho: str, cuantos: int = 3, clase: str = "AUTO") -> tuple[list, 
                                 voz=usada, guion=guion, tipo=tipo,
                                 extras={"arreglado": True, "hoja": cierre_de(nicho)[2],
                                         "descripcion": (desc or "")[:8000],
-                                        "fuente": tid, "clase": clase, **portada_extras})
+                                        "fuente": tid, "clase": clase, **portada_extras, **enlace_extras})
             prefijo = {"MUTEADO": "muteado: ", "REPETIR": "repite: "}.get(clase, "")
             registro_fuentes.registrar(nicho, clave, tid, (prefijo + pista)[:60])
             hechos.append(clave)
