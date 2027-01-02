@@ -52,6 +52,11 @@
    "estado": "publicada",
    "texto": "APROVECHA EL 60% OFF | ENTRA 👉",
    "link": true
+  },
+  "stk-terra-880298": {
+   "cuando": "2027-01-02T09:11:34+00:00",
+   "estado": "mandando",
+   "texto": "🔗 APROVECHA EL DESCUENTO"
   }
  },
  "textos": [
@@ -62,7 +67,8 @@
   "🔗 60% OFF ESTA SEMANA | ENTRA",
   "🔗 OBTÉN TUS BONOS | HAZ CLICK",
   "🔥 60% OFF + BONOS | ENTRA YA",
-  "APROVECHA EL 60% OFF | ENTRA 👉"
+  "APROVECHA EL 60% OFF | ENTRA 👉",
+  "🔗 APROVECHA EL DESCUENTO"
  ],
  "pausada": null
 }
