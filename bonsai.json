@@ -45,6 +45,11 @@
    "estado": "publicada",
    "texto": "60% OFF HOY | ENTRA AHORA 👉",
    "link": true
+  },
+  "stk-bonsa-398241": {
+   "cuando": "2027-01-02T09:41:02+00:00",
+   "estado": "mandando",
+   "texto": "💥 CURSO 100% ONLINE | HAZ CLICK"
   }
  },
  "textos": [
@@ -54,7 +59,8 @@
   "OFERTA EXCLUSIVA | ENTRA YA 👉",
   "🎁 60% OFF HOY | HAZ CLICK",
   "🎓 CURSO ONLINE 60% OFF | ENTRA",
-  "60% OFF HOY | ENTRA AHORA 👉"
+  "60% OFF HOY | ENTRA AHORA 👉",
+  "💥 CURSO 100% ONLINE | HAZ CLICK"
  ],
  "pausada": null
 }
