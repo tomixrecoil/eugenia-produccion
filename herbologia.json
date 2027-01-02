@@ -45,6 +45,11 @@
    "estado": "publicada",
    "texto": "⏳ CURSO 100% ONLINE | HAZ CLICK",
    "link": true
+  },
+  "stk-herbo-521070-m": {
+   "cuando": "2027-01-02T04:01:37+00:00",
+   "estado": "mandando",
+   "texto": "🔥 INFORMACIÓN DEL CURSO"
   }
  },
  "textos": [
@@ -54,7 +59,8 @@
   "⏳ APROVECHA EL DESCUENTO",
   "60% OFF HOY | ENTRA AHORA 👉",
   "🔥 60% OFF HOY | ENTRA YA",
-  "⏳ CURSO 100% ONLINE | HAZ CLICK"
+  "⏳ CURSO 100% ONLINE | HAZ CLICK",
+  "🔥 INFORMACIÓN DEL CURSO"
  ],
  "pausada": null
 }
