@@ -58,6 +58,11 @@
    "estado": "publicada",
    "texto": "🔗 APROVECHA EL DESCUENTO",
    "link": true
+  },
+  "stk-terra-506184": {
+   "cuando": "2027-01-02T16:42:11+00:00",
+   "estado": "mandando",
+   "texto": "🎓 CURSO 100% ONLINE | HAZ CLICK"
   }
  },
  "textos": [
@@ -69,7 +74,8 @@
   "🔗 OBTÉN TUS BONOS | HAZ CLICK",
   "🔥 60% OFF + BONOS | ENTRA YA",
   "APROVECHA EL 60% OFF | ENTRA 👉",
-  "🔗 APROVECHA EL DESCUENTO"
+  "🔗 APROVECHA EL DESCUENTO",
+  "🎓 CURSO 100% ONLINE | HAZ CLICK"
  ],
  "pausada": null
 }
