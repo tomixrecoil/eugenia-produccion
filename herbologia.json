@@ -54,8 +54,9 @@
   },
   "stk-herbo-805230": {
    "cuando": "2027-01-02T09:21:17+00:00",
-   "estado": "mandando",
-   "texto": "OBTÉN TUS BONOS | HAZ CLICK 👉"
+   "estado": "publicada",
+   "texto": "OBTÉN TUS BONOS | HAZ CLICK 👉",
+   "link": true
   }
  },
  "textos": [
