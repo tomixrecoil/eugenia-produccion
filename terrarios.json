@@ -46,6 +46,11 @@
    "estado": "publicada",
    "texto": "🔥 60% OFF + BONOS | ENTRA YA",
    "link": true
+  },
+  "stk-terra-381089": {
+   "cuando": "2027-01-02T03:42:07+00:00",
+   "estado": "mandando",
+   "texto": "APROVECHA EL 60% OFF | ENTRA 👉"
   }
  },
  "textos": [
@@ -55,7 +60,8 @@
   "💥 INFORMACIÓN DEL CURSO",
   "🔗 60% OFF ESTA SEMANA | ENTRA",
   "🔗 OBTÉN TUS BONOS | HAZ CLICK",
-  "🔥 60% OFF + BONOS | ENTRA YA"
+  "🔥 60% OFF + BONOS | ENTRA YA",
+  "APROVECHA EL 60% OFF | ENTRA 👉"
  ],
  "pausada": null
 }
