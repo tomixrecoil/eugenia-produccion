@@ -1118,7 +1118,10 @@ function repartirHorarios(st, toggles) {
   const ahora = new Date();
   let total = 0;
   for (const { horas, nichos: ng } of grupos.values()) {
-    const idxGrupo = st.filter((r) => ng.includes(r.nicho) && r.arreglado);
+    // Los fijados a mano (`fijo`) no se mueven, igual que en el Worker de Eugenia (02/01).
+    const delGrupo = st.filter((r) => ng.includes(r.nicho) && r.arreglado);
+    const fijos = delGrupo.filter((r) => r.fijo && r.programado);
+    const idxGrupo = delGrupo.filter((r) => !fijos.includes(r));
     const ya = idxGrupo.filter((r) => r.programado).sort((a, b) => Date.parse(a.programado) - Date.parse(b.programado));
     const pend = idxGrupo.filter((r) => !r.programado);
     const colas = Object.fromEntries(ng.map((n) => [n, pend.filter((r) => r.nicho === n)]));
@@ -1129,8 +1132,10 @@ function repartirHorarios(st, toggles) {
       ronda++;
     }
     const orden = [...ya, ...nuevos];
-    const slots = proximosSlotsArt(ahora, horas, orden.length);
-    orden.forEach((it, i) => { it.programado = slots[i].toISOString().replace(/\.\d+Z$/, "Z"); });
+    const ocupados = new Set(fijos.map((r) => Date.parse(r.programado)));
+    const slots = proximosSlotsArt(ahora, horas, orden.length + fijos.length)
+      .filter((s) => !ocupados.has(s.getTime())).slice(0, orden.length);
+    orden.forEach((it, i) => { delete it.fijo; it.programado = slots[i].toISOString().replace(/\.\d+Z$/, "Z"); });
     total += orden.length;
   }
   return total;
