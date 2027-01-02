@@ -51,6 +51,11 @@
    "estado": "publicada",
    "texto": "🔥 INFORMACIÓN DEL CURSO",
    "link": true
+  },
+  "stk-herbo-805230": {
+   "cuando": "2027-01-02T09:21:17+00:00",
+   "estado": "mandando",
+   "texto": "OBTÉN TUS BONOS | HAZ CLICK 👉"
   }
  },
  "textos": [
@@ -61,7 +66,8 @@
   "60% OFF HOY | ENTRA AHORA 👉",
   "🔥 60% OFF HOY | ENTRA YA",
   "⏳ CURSO 100% ONLINE | HAZ CLICK",
-  "🔥 INFORMACIÓN DEL CURSO"
+  "🔥 INFORMACIÓN DEL CURSO",
+  "OBTÉN TUS BONOS | HAZ CLICK 👉"
  ],
  "pausada": null
 }
