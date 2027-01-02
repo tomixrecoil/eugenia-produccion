@@ -100,25 +100,12 @@ jobs:
           REEL_APERTURA: ${{ inputs.apertura }}
           REEL_FUENTE: ${{ inputs.fuente }}
           REEL_HOJA: ${{ inputs.hoja }}
+          GH_TOKEN: ${{ github.token }}
           REEL_VOZ: ${{ inputs.voz }}
         run: |
-          args=""
-          [ -n "$NICHO" ] && args="$args --nicho $NICHO"
-          [ -n "$CANTIDAD" ] && args="$args --cantidad $CANTIDAD"
-          python produccion_nube.py $args
+          gh run download 53317474021 -n dos-finales -D prueba -R $GITHUB_REPOSITORY
+          python subir_muestra.py
 
-      # YouTube (02/11/2026): sube los reels que ya salieron en FB/IG, a los nichos con
-      # ▶️ YouTube prendido y canal conectado. Va acá y no en un workflow propio por los
-      # minutos de GitHub. Corre aunque la producción falle: no depende de ella.
-      - name: Subir a YouTube lo publicado
-        if: always()
-        continue-on-error: true
-        env:
-          PYTHONUTF8: "1"
-          PUERTA_R2_URL: ${{ vars.PUERTA_R2_URL }}
-          PUERTA_R2_KEY: ${{ secrets.PUERTA_R2_KEY }}
-          BOVEDA_PRODUCCION_KEY: ${{ secrets.BOVEDA_PRODUCCION_KEY }}
-        run: python subir_youtube_nube.py
 
       # Para revisar a ojo cómo salió (se borra solo a los 3 días).
       - name: Guardar el log
